@@ -1,3 +1,26 @@
-# Parc urbain 3D
+# Parc du Sénégal — édition native
 
-Version V9 — visite libre. La scène HTML d’origine est répartie en 13 blocs afin de faciliter le transfert. `npm run build` reconstitue `dist/index.html` et vérifie son empreinte SHA-256. Déploiement statique Vercel.
+Visite interactive en WebGL 2. Tous les modèles, matériaux et détails du paysage sont créés par le code. Aucun modèle GLB/glTF, image de texture, bibliothèque distante ou décodeur à télécharger.
+
+## Démarrer
+
+Exécuter `node build.mjs`, puis servir `dist/` avec un serveur HTTP statique.
+
+## Visite
+
+- Flèches ou ZQSD/WASD : marcher ; Maj : accélérer.
+- Glisser la souris : regarder ; molette : zoomer.
+- C : changer de caméra ; E : interagir à proximité.
+- Espace : sauter ou interagir à proximité.
+- Échap : quitter une activité.
+- Commandes tactiles sur téléphone.
+
+## Sources
+
+- `engine.js` : géométrie déterministe, matériaux procéduraux, ombres, caméra et activités.
+- `physics.js` : simulation à 120 pas par seconde, gravité, accélération, freinage et collisions.
+- `index.html` : surface de visite et commandes tactiles.
+- `build.mjs` : publication statique.
+
+Les anciens blocs de modèles et textures téléchargés ont été retirés de la version publiée.
+

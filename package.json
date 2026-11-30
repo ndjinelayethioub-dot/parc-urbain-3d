@@ -1,8 +1,11 @@
 {
   "name": "parc-urbain-3d",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "private": true,
+  "description": "Parc natif WebGL avec matériaux procéduraux et physique JavaScript",
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "test": "node tests/physics.cjs"
   }
 }
+
