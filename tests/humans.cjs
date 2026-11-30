@@ -91,3 +91,30 @@ for (const hairStyle of ['cropped','bun','hat']) {
   }
 }
 console.log('PASS: planted steps on a slope, swing clearance, turning, stopping, knee lengths and visitor meshes');
+
+const routes = [[[0,4.46],[0,0]],[[0,4],[0,8]]];
+const movement = source.slice(source.indexOf('const npcProfiles'),source.indexOf('function parkBirds'));
+for (const dt of [1/60,1/25,.1]) {
+  const scene=vm.createContext({
+    window:{ParkPeople:people}, ParkPeople:people, ParkPhysics:require('../physics.js'),
+    PARK_LAYOUT:{routes}, player:{x:4,z:4}, last:0, dt,
+  });
+  const crossing=vm.runInContext(math+`
+    function surfaceY(){return 0;}
+    function siteY(){return 0;}
+    function can(x){return Math.abs(x)<.82;}
+    `+movement+`
+    const [a,b]=npcs;
+    let passed=false, separation=Infinity;
+    for(let t=0;t<3;t+=dt){
+      last=t*1000;
+      updateNPCs(dt);
+      separation=Math.min(separation,Math.hypot(a.x-b.x,a.z-b.z));
+      if(a.z<b.z-.5) passed=true;
+    }
+    ({passed,separation});
+  `,scene);
+  assert.ok(crossing.passed,'Two nearby visitors facing each other must keep walking');
+  assert.ok(crossing.separation>.44,'The visitors should leave space while passing');
+}
+console.log('PASS: close, head-on encounters resolve at three frame rates');

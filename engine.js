@@ -584,17 +584,22 @@ function updateNPCs(dt) {
     }
     const distance=Math.max(.001,Math.hypot(targetX-npc.x,targetZ-npc.z));
     const routeX=(targetX-npc.x)/distance, routeZ=(targetZ-npc.z)/distance;
-    let dx=routeX, dz=routeZ, waiting=npc.pause>0;
+    let dx=routeX, dz=routeZ;
+    const waiting=npc.pause>0;
     for (const person of people) {
       if (person === npc) continue;
       const awayX=npc.x-person.x, awayZ=npc.z-person.z;
       const spacing=Math.hypot(awayX,awayZ);
-      if (spacing<.48) waiting=true;
-      if (spacing<.01 || spacing>=1.35) continue;
-      const rightBias=-(awayX*routeX+awayZ*routeZ)>.52*spacing?.62:0;
-      const influence=(1.35-spacing)/1.35;
-      dx+=(awayX/spacing*.74-routeZ*rightBias)*influence;
-      dz+=(awayZ/spacing*.74+routeX*rightBias)*influence;
+      if (spacing>=1.65) continue;
+      const divisor=Math.max(.01,spacing);
+      const ahead=-(awayX*routeX+awayZ*routeZ)/divisor;
+      const influence=(1.65-spacing)/1.65;
+      // Steer right before reaching the other visitor. Increase separation
+      // smoothly at close range so two people can pass without both stopping.
+      const rightBias=spacing<.01?1.3:1.25*clamp((ahead-.18)/.55,0,1);
+      const separation=.90+1.8*clamp((.96-spacing)/.50,0,1);
+      dx+=(awayX/divisor*separation-routeZ*rightBias)*influence;
+      dz+=(awayZ/divisor*separation+routeX*rightBias)*influence;
     }
     const previousDistance=npc.physics.distance;
     npc.physics.step({x:waiting?0:dx,z:waiting?0:dz,running:false},dt*npc.pace);
