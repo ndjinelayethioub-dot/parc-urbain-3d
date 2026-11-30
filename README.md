@@ -24,3 +24,11 @@ Exécuter `node build.mjs`, puis servir `dist/` avec un serveur HTTP statique.
 
 Les anciens blocs de modèles et textures téléchargés ont été retirés de la version publiée.
 
+## Édition 1.1
+
+- Construction du décor dans un worker JavaScript ; interface de chargement réactive.
+- Lumières matin, après-midi et heure dorée, avec ombres recalculées.
+- Choix de caméra, brise, qualité automatique/détaillée/économe et retour à l’entrée.
+- Jardinières en terre cuite, détails de maçonnerie et oiseaux natifs.
+- `node tests/physics.cjs` et `node tests/world.cjs` vérifient la simulation et le transfert complet du décor.
+
