@@ -69,6 +69,18 @@ for (const leg of gait.legs) {
   assert.equal(foot.y,groundHeight(foot.x,foot.z));
   assert.ok(Math.hypot(foot.x-walker.x,foot.z-walker.z)<.23);
 }
+walker.a+=Math.PI;
+walker.speed=1.27;
+for (let i=0;i<90;i++) {
+  const travelled=walker.speed/60;
+  walker.x-=Math.sin(walker.a)*travelled;
+  walker.z-=Math.cos(walker.a)*travelled;
+  gait.step(walker,1/60,travelled);
+  for (const leg of gait.legs) {
+    const foot=gait.foot(leg.side);
+    assert.ok(Math.hypot(foot.x-walker.x,foot.z-walker.z)<.58,'A restart must not overextend the legs');
+  }
+}
 const hip=[.07,.86,0], foot=[.12,.08,-.19];
 const {knee,ankle}=people.solveKnee(hip,foot,.43,.43);
 const distance=(a,b)=>Math.hypot(...a.map((value,index)=>value-b[index]));

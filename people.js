@@ -50,6 +50,7 @@
         this.settle(person,dt);
         return;
       }
+      if (!this.walkoff) this.adjustForReach(person);
 
       for (const leg of this.legs) {
         const cycle = fraction(this.phase+(leg.side>0?.5:0));
@@ -69,21 +70,43 @@
             leg.target=this.goal(person,leg.side,this.stepLength*1.38);
           }
           const u=clamp((cycle-this.stanceRatio)/(1-this.stanceRatio),0,1);
-          if (u<.58 || this.walkoff) {
-            const ahead = this.walkoff ? .08 : this.stepLength*(1.38-.78*u);
-            const desired=this.goal(person,leg.side,ahead), retarget=Math.min(1,dt*9);
+          if (u<.94 || this.walkoff) {
+            const ahead=this.walkoff?.08:this.stepLength*(this.stanceRatio+2*(1-this.stanceRatio)*(1-u));
+            const desired=this.goal(person,leg.side,ahead), retarget=Math.min(1,dt*(11+u*15));
             leg.target.x+=(desired.x-leg.target.x)*retarget;
             leg.target.z+=(desired.z-leg.target.z)*retarget;
             leg.target.yaw+=angleDifference(desired.yaw,leg.target.yaw)*retarget;
           }
           const blend=smooth(u);
-          leg.point={x:leg.from.x+(leg.target.x-leg.from.x)*blend,
-            z:leg.from.z+(leg.target.z-leg.from.z)*blend,
+          const x=leg.from.x+(leg.target.x-leg.from.x)*blend;
+          const z=leg.from.z+(leg.target.z-leg.from.z)*blend;
+          const reach=Math.min(1,this.stepLength*.86/Math.max(.001,Math.hypot(x-person.x,z-person.z)));
+          leg.point={x:person.x+(x-person.x)*reach,z:person.z+(z-person.z)*reach,
             yaw:leg.from.yaw+angleDifference(leg.target.yaw,leg.from.yaw)*blend};
           leg.lift=.073*Math.sin(Math.PI*u)*this.weight;
           leg.pitch=(-.34*(1-u)+.24*u)*this.weight;
         }
       }
+    }
+
+    adjustForReach(person) {
+      // A sharp turn or restart can leave a support foot behind the body.
+      // Transfer weight early so the next step restores a normal stance.
+      const limit=this.stepLength*.76;
+      const trailing=this.legs.find(leg=>{
+        if (!leg.point || leg.state==='swing') return false;
+        const cycle=fraction(this.phase+(leg.side>0?.5:0));
+        return cycle<this.stanceRatio && Math.hypot(leg.point.x-person.x,leg.point.z-person.z)>limit;
+      });
+      if (!trailing) return;
+      const landing=this.legs[trailing.side<0?1:0];
+      if (landing.state==='swing') {
+        const point=landing.point;
+        const dx=point.x-person.x,dz=point.z-person.z;
+        const reach=Math.min(1,limit*.85/Math.max(.001,Math.hypot(dx,dz)));
+        landing.target={x:person.x+dx*reach,z:person.z+dz*reach,yaw:point.yaw};
+      }
+      this.phase=fraction(this.stanceRatio+.002+(trailing.side>0?.5:0));
     }
 
     settle(person,dt) {
