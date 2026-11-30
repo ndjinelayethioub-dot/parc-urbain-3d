@@ -11,7 +11,10 @@ cv.addEventListener('webglcontextlost',event=>{event.preventDefault();contextLos
 cv.addEventListener('webglcontextrestored',()=>location.reload());
 const V=(x=0,y=0,z=0)=>[x,y,z],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2])||1)),mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));let seed=81203;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}const R=(a,b)=>a+(b-a)*rand();function color(h){return [parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255].map(x=>Math.pow(x,2.2))}const C={grass:color('#849052'),path:color('#aeb0a5'),rubber:color('#ac7252'),cream:color('#d8d0bd'),metal:color('#5d625e'),wood:color('#98764e'),trunk:color('#6c5139'),leaf:color('#648b31'),yellow:color('#ffc42a'),skin:color('#70472d'),black:color('#34383d')};let geom=[],coll=[];function vertex(p,n,c,m=0){geom.push(p[0],p[1],p[2],n[0],n[1],n[2],c[0],c[1],c[2],m)}function tri(a,b,c,col,m=0,ns){let n=ns?null:norm(cross(sub(b,a),sub(c,a)));vertex(a,ns?ns[0]:n,col,m);vertex(b,ns?ns[1]:n,col,m);vertex(c,ns?ns[2]:n,col,m)}function quad(a,b,c,d,col,m=0,n){let ns=n?[n,n,n]:null;tri(a,b,c,col,m,ns);tri(a,c,d,col,m,ns)}function box(x,y,z,w,h,d,c,m=0,angle=0){let p=[];for(let yy of [-1,1])for(let zz of [-1,1])for(let xx of [-1,1]){let X=xx*w/2,Z=zz*d/2;p.push([x+X*Math.cos(angle)+Z*Math.sin(angle),y+yy*h/2,z-X*Math.sin(angle)+Z*Math.cos(angle)])}for(let f of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])quad(...f.map(i=>p[i]),c,m)}function cylinder(a,b,r1,r2,c,m=0,N=10){let axis=norm(sub(b,a)),u=norm(cross(axis,Math.abs(axis[1])>.9?[1,0,0]:[0,1,0])),v=cross(axis,u);for(let i=0;i<N;i++){let t=2*Math.PI*i/N,s=2*Math.PI*(i+1)/N,na=add(mul(u,Math.cos(t)),mul(v,Math.sin(t))),nb=add(mul(u,Math.cos(s)),mul(v,Math.sin(s))),p=add(a,mul(na,r1)),q=add(a,mul(nb,r1)),r=add(b,mul(nb,r2)),d=add(b,mul(na,r2));tri(p,q,r,c,m,[na,nb,nb]);tri(p,r,d,c,m,[na,nb,na]);tri(a,q,p,c,m,[mul(axis,-1),mul(axis,-1),mul(axis,-1)]);tri(b,d,r,c,m,[axis,axis,axis])}}function ell(x,y,z,rx,ry,rz,c,m=0,N=10,K=6){function pt(i,j){let a=2*Math.PI*i/N,b=Math.PI*j/K;let n=[Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a)];return [[x+n[0]*rx,y+n[1]*ry,z+n[2]*rz],norm([n[0]/rx,n[1]/ry,n[2]/rz])]}for(let j=0;j<K;j++)for(let i=0;i<N;i++){let a=pt(i,j),b=pt(i+1,j),d=pt(i,j+1),e=pt(i+1,j+1);tri(a[0],d[0],b[0],c,m,[a[1],d[1],b[1]]);tri(b[0],d[0],e[0],c,m,[b[1],d[1],e[1]])}}function ground(x,z,w,d,y,c,m){quad([x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],c,m,[0,1,0])}function disk(x,z,rx,rz,y,c,m=0,N=64){for(let i=0;i<N;i++){let a=i*2*Math.PI/N,b=(i+1)*2*Math.PI/N;tri([x,y,z],[x+rx*Math.cos(b),y,z+rz*Math.sin(b)],[x+rx*Math.cos(a),y,z+rz*Math.sin(a)],c,m,[[0,1,0],[0,1,0],[0,1,0]])}}function obstacle(x,z,r){coll.push({x,z,r})}function path(points,width){for(let i=0;i<points.length-1;i++){let a=points[i],b=points[i+1],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),n=[-dz/l*width/2,dx/l*width/2];quad([a[0]+n[0],.028,a[1]+n[1]],[b[0]+n[0],.028,b[1]+n[1]],[b[0]-n[0],.028,b[1]-n[1]],[a[0]-n[0],.028,a[1]-n[1]],C.path,2,[0,1,0]);disk(a[0],a[1],width/2,width/2,.029,C.path,2,24)}let p=points.at(-1);disk(p[0],p[1],width/2,width/2,.029,C.path,2,24)}
 function siteY(x,z){return .008*(10-z);}
-function surfaceY(x,z){return siteY(x,z)+(x>-4.5&&x<4.5&&z>-9.5&&z<.25?.038:.018);}
+function surfaceY(x,z){
+ const playFloor = x > -4.87 && x < 4.5 && z > -9.5 && (z < .25 || (x < -1.62 && z < 1.12));
+ return siteY(x,z)+(playFloor?.038:.018);
+}
 function inSwale(){return false;}
 const world = await new Promise((resolve, reject) => {
   const worker = new Worker(worldScript);
@@ -158,9 +161,15 @@ function orient(dx,dy){yaw=((yaw-dx)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);pitch=cl
 cv.addEventListener('dblclick',()=>{if(matchMedia('(pointer:fine)').matches&&!document.pointerLockElement)try{let p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}});
 window.addEventListener('keydown',e=>{if(e.target.closest?.('button,input,select,dialog'))return;let k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(k==='c'&&!e.repeat)nextMode();if(k==='e'&&!e.repeat)interact();if(k===' '&&!e.repeat){if(activity)leaveActivity();else physics.jump();}if(k==='escape'){if(activity)leaveActivity();else hopGame=null;}});window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);window.addEventListener('blur',()=>{for(let k in keys)keys[k]=false;drag=false});document.addEventListener('mousemove',e=>{if(document.pointerLockElement===cv)orient(e.movementX*.0024,e.movementY*.0024)});cv.addEventListener('pointerdown',e=>{if(!document.pointerLockElement){drag=true;lastX=e.clientX;lastY=e.clientY;cv.setPointerCapture(e.pointerId)}});cv.addEventListener('pointermove',e=>{if(drag&&!document.pointerLockElement){orient((e.clientX-lastX)*.004,(e.clientY-lastY)*.004);lastX=e.clientX;lastY=e.clientY}});cv.addEventListener('pointerup',()=>drag=false);cv.addEventListener('pointercancel',()=>drag=false);cv.addEventListener('wheel',e=>{e.preventDefault();if(mode===2)aerialDistance=clamp(aerialDistance*Math.exp(e.deltaY*.001),7,35);else orbitDistance=clamp(orbitDistance*Math.exp(e.deltaY*.001),1.3,9);},{passive:false});for(let b of document.querySelectorAll('[data-key]')){b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[b.dataset.key]=true};b.onpointerup=b.onpointercancel=()=>keys[b.dataset.key]=false}document.getElementById('touchUse').onclick=()=>interact();document.getElementById('touchJump').onclick=()=>physics.jump();document.getElementById('touchView').onclick=()=>nextMode();
 // Only proximity interactions, no score, missions, start screen or permanent HUD.
-let activity=null;const objects=benchSites.map(([x,z,a])=>({kind:'bench',x,z,a,label:'S’asseoir',reach:1.6}));objects.push({kind:'slide',x:1.5,z:-8.1,a:Math.PI,label:'Faire du toboggan',reach:1.35},{kind:'rider',x:-3,z:-4.5,a:0,label:'Monter sur le jeu à ressort',reach:1.35});
-const {hopscotch, puzzle} = PARK_LAYOUT.play;
-if (puzzle) objects.push({kind: 'puzzle', x: puzzle.x, z: puzzle.z-.75, label: 'Jouer au morpion', reach: 1.2});
+let activity=null;
+const objects=benchSites.map(([x,z,a])=>({kind:'bench',x,z,a,label:'S’asseoir',reach:1.6}));
+const {hopscotch, puzzle, swings, rider, slide, entry} = PARK_LAYOUT.play;
+objects.push({kind:'slide',x:slide.x,z:slide.accessZ,a:Math.PI,label:'Faire du toboggan',reach:1.35},
+ {kind:'rider',x:rider.x,z:rider.z,a:0,label:'Monter sur le jeu à ressort',reach:1.35});
+const swingSeats = swings.map((swing, i) => ({...swing, kind:'swing', a:0, reach:.92,
+ label:'Monter sur la balançoire '+(i+1), angle:0, velocity:0}));
+objects.push(...swingSeats);
+if (puzzle) objects.push({kind: 'puzzle', x: puzzle.x, z: puzzle.z+.75, label: 'Jouer au morpion', reach: .85});
 if (hopscotch) objects.push({kind: 'hopscotch', x: hopscotch.x, z: hopscotch.z, label: 'Commencer la marelle', reach: .9});
 let hopGame = null;
 let hopMessageUntil = 0;
@@ -169,7 +178,7 @@ function updateHopscotch(groundedBeforeStep) {
   if (!hopGame) return;
   const [left,top,right,bottom] = hopscotch.bounds;
   const approach = hopGame.next === 0 ? .65 : .25;
-  if (player.x<left-.25 || player.x>right+.25 || player.z<top-.25 || player.z>bottom+approach) {
+  if (player.x<left-.25 || player.x>right+approach || player.z<top-.25 || player.z>bottom+.25) {
     hopGame = null;
     return;
   }
@@ -240,22 +249,66 @@ function interact(){
  if (o.kind === 'hopscotch') { hopGame = { next: 0 }; return; }
  activity={o,time:0,from:[player.x,player.z]};player.speed=0;player.sit=false;player.lift=0;player.pose='';player.lean=0;}
 function leaveActivity(finished=false){if(!activity)return;let {o,from}=activity;let choices=finished?(o.kind==='slide'?[[player.x,player.z+.55],[player.x,player.z+.30],from]:[[player.x+.32,player.z],[player.x+.60,player.z],from]):[from];for(let r of [1.2,1.6,2.0])for(let i=0;i<16;i++){let a=i*Math.PI/8;choices.push([o.x+r*Math.cos(a),o.z+r*Math.sin(a)]);}let pos=choices.find(([x,z])=>can(x,z));if(pos){[player.x,player.z]=pos;}player.sit=false;player.lift=0;player.pose='';player.lean=0;activity=null;}
-function swingTheta(x){return activity&&activity.o.kind==='swing'&&activity.o.x===x?.43*Math.sin(activity.time*2.45)*Math.min(1,activity.time*.8):0;}
 function animateActivity(dt){if(!activity)return;let A=activity,o=A.o;A.time+=dt;let t=A.time;player.speed=0;player.a=o.a;player.sit=true;player.pose=o.kind;player.x=o.x;player.z=o.z;player.lift=0;player.lean=0;
 if(o.kind==='bench'){let a=o.a;player.x=o.x+Math.sin(a)*.09;player.z=o.z+Math.cos(a)*.09;player.a=a+Math.PI;player.lift=0;}
-if(o.kind==='swing'){let q=swingTheta(o.x);player.z=1.5+1.68*Math.sin(q);player.lift=1.68*(1-Math.cos(q));player.a=Math.PI;}
-if(o.kind==='rider'){const q=rideAngles.rider;player.lift=.45+.29*Math.cos(q)-.11*Math.sin(q)-.482;player.z=-4.5+.29*Math.sin(q)+.11*Math.cos(q);player.lean=q;player.a=0;}
+if(o.kind==='swing'){
+ const pose = swingPose(o);
+ player.z=pose.z;
+ player.lift=pose.y-siteY(o.x,pose.z)-.43;
+ player.lean=o.angle*.65;
+}
+if(o.kind==='rider'){const q=rideAngles.rider;player.lift=.45+.29*Math.cos(q)-.11*Math.sin(q)-.482;player.z=rider.z+.29*Math.sin(q)+.11*Math.cos(q);player.lean=q;player.a=0;}
 if(o.kind==='seesaw'){const q=rideAngles.seesaw;player.lift=.585-.72*Math.sin(q)-.47;player.lean=q;}
 if(o.kind==='balance'){player.sit=false;player.lift=.42;player.x=o.x-.83+1.66*clamp(t/2.1,0,1);player.a=-Math.PI/2;player.speed=.7;player.phase+=dt*5;if(t>2.1)leaveActivity(true);}
 if(o.kind==='slide'){
  player.a=Math.PI;
  if(t<1.6){let u=clamp(t/1.6,0,1);player.sit=false;player.z=-7.95+1.30*u;player.lift=.05+1.17*u;player.speed=.8;player.phase+=dt*6;}
  else if(t<2.4){let u=(t-1.6)/.8;player.sit=false;player.z=-6.65+1.60*u;player.lift=1.22;player.speed=.9;player.phase+=dt*6;}
- else{const points=[[1.95,1.22],[2.45,1.1],[3,.76],[3.55,.35],[4.15,.12],[4.5,.11]];let u=clamp((t-2.4)/2.2,0,1),travel=u*u*(3-2*u)*(points.length-1),i=Math.min(points.length-2,Math.floor(travel)),f=travel-i;player.z=-7+points[i][0]+(points[i+1][0]-points[i][0])*f;player.lift=points[i][1]+(points[i+1][1]-points[i][1])*f-.482;player.sit=true;player.lean=-.08;if(t>4.6)leaveActivity(true);}
+ else{const points=[[1.95,1.22],[2.45,1.1],[3,.76],[3.55,.35],[4.15,.12],[4.5,.11]];let u=clamp((t-2.4)/2.2,0,1),travel=u*u*(3-2*u)*(points.length-1),i=Math.min(points.length-2,Math.floor(travel)),f=travel-i;player.z=slide.zOffset+points[i][0]+(points[i+1][0]-points[i][0])*f;player.lift=points[i][1]+(points[i+1][1]-points[i][1])*f-.482;player.sit=true;player.lean=-.08;if(t>4.6)leaveActivity(true);}
 }
 
 if(activity&&o.kind!=='slide'&&o.kind!=='balance'&&t<.25){let u=clamp(t/.25,0,1);u=u*u*(3-2*u);player.x=A.from[0]+(player.x-A.from[0])*u;player.z=A.from[1]+(player.z-A.from[1])*u;}}
-function swingGeometry(){for(let x of [-10.1,-8.9]){let q=swingTheta(x),y0=siteY(x,1.5),seatY=2.15-1.68*Math.cos(q)+y0,z=1.5+1.68*Math.sin(q);for(let k of [-.23,.23]){let top=[x+k,2.09+y0,1.5],bottom=[x+k,seatY+.035,z];cylinder(top,bottom,.012,.012,color('#77756d'),9,8);}box(x,seatY,z,.55,.065,.3,C.metal);}}
+function swingPose(swing) {
+ const pivotY = siteY(swing.x,swing.z)+swing.height-.028;
+ return {pivotY,y:pivotY-swing.length*Math.cos(swing.angle),z:swing.z+swing.length*Math.sin(swing.angle)};
+}
+
+function updateSwings(dt) {
+ const steps = Math.max(1,Math.ceil(dt*120)), step = dt/steps;
+ for (const seat of swingSeats) {
+   const occupied = activity?.o === seat;
+   for (let i=0;i<steps;i++) {
+     const phase = (activity?.time || 0)+(i+1)*step;
+     const drive = occupied ? 1.9*Math.cos(phase*Math.sqrt(9.81/seat.length)) : 0;
+     seat.velocity += (drive-9.81/seat.length*Math.sin(seat.angle)-(occupied?1.8:2.3)*seat.velocity)*step;
+     seat.angle += clamp(seat.velocity,-2,2)*step;
+   }
+ }
+}
+
+function swingGeometry() {
+ const cable = color('#909a93');
+ for (const swing of swingSeats) {
+   const {x,z} = swing;
+   const pose = swingPose(swing);
+   for (const side of [-1,1]) {
+     const anchorX = x+side*.222;
+     cylinder([anchorX,pose.pivotY,z],[anchorX,pose.y+.035,pose.z],.011,.011,cable,9,8);
+     ell(anchorX,pose.y+.025,pose.z,.019,.024,.019,cable,9,7,5);
+   }
+   const start = geom.length;
+   box(x,pose.y,pose.z,.47,.045,.27,color(swing.color),10);
+   box(x,pose.y+.014,pose.z,.415,.037,.23,color('#363831'),10);
+   const sine=Math.sin(swing.angle), cosine=Math.cos(swing.angle);
+   for (let i=start;i<geom.length;i+=10) {
+     const y=geom[i+1]-pose.y,z=geom[i+2]-pose.z,ny=geom[i+4],nz=geom[i+5];
+     geom[i+1]=pose.y+y*cosine+z*sine;
+     geom[i+2]=pose.z-y*sine+z*cosine;
+     geom[i+4]=ny*cosine+nz*sine;
+     geom[i+5]=-ny*sine+nz*cosine;
+   }
+ }
+}
 
 
 const npcProfiles = [
@@ -335,8 +388,16 @@ function parkBirds(time){
 
 function updateHint(){let el=document.getElementById('interaction'),o=activity?activity.o:nearest();let msg=activity?'E · Arrêter':hopGame?'Marelle · Saute sur la case '+(hopGame.next+1)+' · E pour quitter':performance.now()<hopMessageUntil?'Marelle terminée !':o?'E · '+o.label:'';if(el.textContent!==msg)el.textContent=msg;el.hidden=!msg;}
 function hitsObstacle(x,z,o,radius=.24){if(o.kind==='bench'){const dx=x-o.x,dz=z-o.z,c=Math.cos(o.a),q=Math.sin(o.a),xx=dx*c-dz*q,zz=dx*q+dz*c;return Math.hypot(Math.max(0,Math.abs(xx)-o.halfWidth),Math.max(0,Math.abs(zz)-o.halfDepth))<radius;}return Math.hypot(x-o.x,z-o.z)<o.r+radius;}
-function cameraClear(p){return p[1]>.25&&(p[1]>1.5||(Math.abs(p[0])<4.85&&Math.abs(p[2])<9.85))&&!coll.some(o=>{if(activity){const game=activity.o;if(Math.hypot(o.x-game.x,o.z-game.z)<.1||game.kind==='slide'&&Math.abs(o.x-1.5)<.1&&Math.abs(o.z+5.9)<.1)return false;}return p[1]<1.7&&hitsObstacle(p[0],p[2],o,.12);});}
-function can(x,z){if(Math.abs(x)>4.51||Math.abs(z)>9.72)return false;if(z>9.51&&Math.abs(x)>.76)return false;if(z<.25&&z>-.05&&Math.abs(x)>.76)return false;if(z<.25&&(Math.abs(x)>4.25||z< -9.25))return false;return !coll.some(o=>hitsObstacle(x,z,o));}
+function cameraClear(p){return p[1]>.25&&(p[1]>1.5||(Math.abs(p[0])<4.85&&Math.abs(p[2])<9.85))&&!coll.some(o=>{if(activity){const game=activity.o;if(Math.hypot(o.x-game.x,o.z-game.z)<.1||game.kind==='slide'&&Math.abs(o.x-slide.x)<.1&&Math.abs(o.z-(slide.zOffset+1.1))<.1)return false;}return p[1]<1.7&&hitsObstacle(p[0],p[2],o,.12);});}
+function can(x,z){
+ if(Math.abs(x)>4.51||Math.abs(z)>9.72)return false;
+ if(z>9.51&&Math.abs(x)>.76)return false;
+ if(Math.abs(z-.25)<.24&&x> -1.62&&(x<entry[0]+.24||x>entry[1]-.24))return false;
+ if(x< -1.62&&Math.abs(z-1.12)<.24)return false;
+ if(Math.abs(x+1.62)<.24&&z>=.25&&z<=1.12)return false;
+ if(z<.25&&(x>4.25||z< -9.25))return false;
+ return !coll.some(o=>hitsObstacle(x,z,o));
+}
 let firstFrame = true;
 function finishStartup() {
   if (!firstFrame) return;
@@ -356,8 +417,8 @@ let renderScale=1,slowFrames=0,last=0;function frame(t){if(contextLost)return;le
  if(player.speed>.03){let a=Math.atan2(-physics.vx,-physics.vz),da=Math.atan2(Math.sin(a-player.a),Math.cos(a-player.a));player.a+=da*Math.min(1,dt*12);}
 }else if(activity){wasActivity=true;}
 
-stepRides(dt);animateActivity(dt);updateNPCs(dt);updateHint();if(Math.floor(t/250)!==Math.floor((t-dt*1000)/250)){document.body.dataset.position=[player.x.toFixed(3),player.z.toFixed(3),Number(player.lift||0).toFixed(3)].join(',');document.body.dataset.camera=String(mode);}let eye,center;const elev=siteY(player.x,player.z)+(player.lift||0)-(player.sit?.30:0),target=[player.x,1.32+elev,player.z],viewDir=[forward[0]*Math.cos(pitch),-Math.sin(pitch),forward[2]*Math.cos(pitch)];if(mode===1){eye=[player.x,1.65+elev,player.z];center=add(eye,viewDir);}else if(mode===2){center=[0,.35,0];eye=add(center,mul(viewDir,-aerialDistance*Math.max(1,cv.clientHeight/cv.clientWidth)));}else if(mode===3){center=[0,1,-4.7];eye=[0,5,4];}else{center=target;let offset=mul(viewDir,-1),allowed=orbitDistance;for(let d=.35;d<=orbitDistance;d+=.12){if(!cameraClear(add(target,mul(offset,d)))){allowed=Math.max(.35,d-.15);break;}}camDist=allowed<camDist?allowed:Math.min(allowed,camDist+(allowed-camDist)*Math.min(1,dt*8));eye=add(target,mul(offset,camDist));}
-geom=[];parkBirds(t*.001);for(const npc of npcs)human(npc,t);if(mode!==1)human(player,t);let data=new Float32Array(geom);gl.bindBuffer(gl.ARRAY_BUFFER,moving.buf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);moving.count=data.length/10;
+stepRides(dt);updateSwings(dt);animateActivity(dt);updateNPCs(dt);updateHint();if(Math.floor(t/250)!==Math.floor((t-dt*1000)/250)){document.body.dataset.position=[player.x.toFixed(3),player.z.toFixed(3),Number(player.lift||0).toFixed(3)].join(',');document.body.dataset.camera=String(mode);}let eye,center;const elev=siteY(player.x,player.z)+(player.lift||0)-(player.sit?.30:0),target=[player.x,1.32+elev,player.z],viewDir=[forward[0]*Math.cos(pitch),-Math.sin(pitch),forward[2]*Math.cos(pitch)];if(mode===1){eye=[player.x,1.65+elev,player.z];center=add(eye,viewDir);}else if(mode===2){center=[0,.35,0];eye=add(center,mul(viewDir,-aerialDistance*Math.max(1,cv.clientHeight/cv.clientWidth)));}else if(mode===3){center=[0,1,-4.7];eye=[0,5,4];}else{center=target;let offset=mul(viewDir,-1),allowed=orbitDistance;for(let d=.35;d<=orbitDistance;d+=.12){if(!cameraClear(add(target,mul(offset,d)))){allowed=Math.max(.35,d-.15);break;}}camDist=allowed<camDist?allowed:Math.min(allowed,camDist+(allowed-camDist)*Math.min(1,dt*8));eye=add(target,mul(offset,camDist));}
+geom=[];swingGeometry();parkBirds(t*.001);for(const npc of npcs)human(npc,t);if(mode!==1)human(player,t);let data=new Float32Array(geom);gl.bindBuffer(gl.ARRAY_BUFFER,moving.buf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);moving.count=data.length/10;
 let ratio=Math.min(devicePixelRatio||1,renderScale),w=Math.round(cv.clientWidth*ratio),h=Math.round(cv.clientHeight*ratio);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}shadowPass(dynamicShadow,moving);gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawSky(eye,center,w/h);gl.useProgram(pr);gl.uniform1f(uniforms.breeze,matchMedia('(prefers-reduced-motion: reduce)').matches?0:t*.001*ambience.wind);gl.uniformMatrix4fv(uniforms.vp,false,matmul(perspective(.92,w/h,.035,120),look(eye,center)));gl.uniformMatrix4fv(uniforms.light,false,light);gl.uniform3fv(uniforms.eye,eye);gl.uniform3fv(uniforms.sun,sun);gl.uniform3fv(uniforms.sunColor,ambience.lightColor);gl.uniform1f(uniforms.exposure,ambience.exposure);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,staticShadow.tex);gl.uniform1i(uniforms.shadow,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,dynamicShadow.tex);gl.uniform1i(uniforms.dynShadow,1);gl.uniform1f(uniforms.shadowSize,shadowSize);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,aoTex);gl.uniform1i(uniforms.ao,2);draw(scene);drawRides(pr);draw(moving);finishStartup();requestAnimationFrame(frame)}requestAnimationFrame(frame);
 
 

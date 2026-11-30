@@ -17,9 +17,18 @@ const { hopscotch, puzzle, bounds } = layout.play;
 function overlap(left, right) {
   return left[0] < right[2] && left[2] > right[0] && left[1] < right[3] && left[3] > right[1];
 }
-for (const pocket of [hopscotch.bounds, puzzle.bounds]) {
-  assert.ok(!overlap(pocket, a) && !overlap(pocket, b), 'New games must stay out of equipment clearances');
+const envelopes = [a,b,hopscotch.bounds,puzzle.bounds,...layout.play.swings.map(swing=>swing.clearance)];
+for (const [i,pocket] of envelopes.entries()) {
+  assert.ok(envelopes.slice(i+1).every(other=>!overlap(pocket,other)), 'Play activity envelopes must stay separate');
   assert.ok(pocket[0]>=bounds[0] && pocket[1]>=bounds[1] && pocket[2]<=bounds[2] && pocket[3]<=bounds[3]);
+}
+assert.equal(layout.play.swings.length,2);
+const [passageLeft,passageRight]=layout.play.swingPassage;
+assert.ok(passageRight-passageLeft>=1.5);
+assert.ok(layout.play.swings.every(({clearance})=>clearance[2]<=passageLeft));
+assert.ok(a[0]>=passageRight);
+for (let z=-8.8;z<.25;z+=.05) {
+  assert.ok(result.collisions.every(o=>Math.hypot(o.x,o.z-z)>=o.r+.24), 'Straight approach from the entrance must stay open for the avatar');
 }
 for (const [x,z] of hopscotch.tiles) {
   const half = hopscotch.tileSize/2;
@@ -27,7 +36,7 @@ for (const [x,z] of hopscotch.tiles) {
 }
 console.log('PASS: 200 m² area, four benches, separate play envelopes and continuous 2 m main route');
 
-for(const ride of result.moving){assert.ok(ride.start>=0&&ride.end<=vertices.length&&ride.end>ride.start);assert.equal((ride.end-ride.start)%30,0);assert.ok(Math.abs(ride.pivot[0]+3)<.01&&Math.abs(ride.pivot[2]+4.5)<.01,'Ride pivot must match the architectural layout');}
+for(const ride of result.moving){assert.ok(ride.start>=0&&ride.end<=vertices.length&&ride.end>ride.start);assert.equal((ride.end-ride.start)%30,0);assert.ok(Math.abs(ride.pivot[0]-layout.play.rider.x)<.01&&Math.abs(ride.pivot[2]-layout.play.rider.z)<.01,'Ride pivot must match the architectural layout');}
 
 for(const [x,z,h,r] of layout.trees)assert.ok(Math.abs(x)+r<=layout.width/2&&Math.abs(z)+r<=layout.length/2,'Illustrated tree crowns must stay within the site');
 

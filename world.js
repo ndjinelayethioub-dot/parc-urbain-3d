@@ -29,11 +29,36 @@ for(let x of [-1.15,1.15]){box(x,.62,9.87,.24,1.24,.24,C.cream,3);box(x,1.26,9.8
 ground(0,5.15,2,9.7,.026,C.path,2);ground(-2.75,6.25,3.5,4.5,.029,C.path,2);ground(2.8,2.0,3.6,2.0,.029,C.path,2);ground(2.7,5.25,3.4,1.5,.029,C.path,2);ground(3.6,6.525,1.55,2.75,.029,C.path,2);
 // Flush edging stays outside the two-metre clear passage.
 for(let side of [-1,1])for(let z=.45;z<9.8;z+=.25){if(side<0&&z>4&&z<8.5||side>0&&(z>1&&z<3||z>4.5&&z<6))continue;box(side*1.045,.021,z,.085,.055,.245,color('#c4baa2'),3);}
-// Soft-surface playground. The two illustrative clearance envelopes do not overlap.
-ground(0,-4.625,9,9.75,.043,C.rubber,6);
+// Rubber surfacing, the side route, and the paved pocket at the game panel.
+const {hopscotch, puzzle, swings, slide: slideLayout, rider, entry, swingPassage} = PARK_LAYOUT.play;
+ground(-.185,-4.625,9.37,9.75,.043,C.rubber,6);
+ground(-3.245,.685,3.25,.87,.043,C.rubber,6);
+ground(.61,.665,1.65,.83,.028,C.path,2);
+ground(3.455,.885,2.07,1.19,.030,C.path,2);
+ground((swingPassage[0]+swingPassage[1])/2,-4.39,1.52,8.70,.044,color('#caaa80'),6);
+
+swings.forEach(swing => {
+  const {x,z,height,clearance} = swing;
+  const paint = color(swing.color);
+  ground(x,z,clearance[2]-clearance[0],clearance[3]-clearance[1],.045,mul(paint,.77),6);
+  for (const side of [-1,1]) {
+    const legX = x + side*.68;
+    for (const direction of [-1,1]) {
+      const footZ = z + direction*.69;
+      cylinder([legX,.045,footZ],[legX,height,z],.035,.035,paint,9,12);
+      cylinder([legX,.044,footZ],[legX,.058,footZ],.075,.075,mul(paint,.65),9,12);
+      obstacle(legX,footZ,.055);
+    }
+    ell(legX,height,z,.046,.045,.046,mul(paint,.82),9,10,5);
+  }
+  box(x,height+.016,z,1.92,.086,.094,color('#9c7b56'),4);
+  for (const side of [-1,1]) {
+    const anchorX = x+side*.222;
+    cylinder([anchorX,height-.028,z],[anchorX,height+.015,z],.024,.024,color('#b4bcb4'),9,10);
+  }
+});
 
 // The painted game and low panel occupy separate pockets outside the ride envelopes.
-const {hopscotch, puzzle} = PARK_LAYOUT.play;
 const numeralSegments = [[], [1, 2], [0, 1, 6, 4, 3], [0, 1, 6, 2, 3], [5, 6, 1, 2], [0, 5, 6, 2, 3], [0, 5, 6, 4, 2, 3]];
 const strokes = [[0,-.1,.105,.023],[.055,-.053,.023,.09],[.055,.053,.023,.09],
   [0,.1,.105,.023],[-.055,.053,.023,.09],[-.055,-.053,.023,.09],[0,0,.105,.023]];
@@ -43,7 +68,7 @@ hopscotch.tiles.forEach(([x,z], index) => {
     color(index % 2 === 0 ? '#34736a' : '#856247'),6);
   for (const stroke of numeralSegments[index+1]) {
     const [dx,dz,w,d] = strokes[stroke];
-    ground(x+dx,z+dz,w,d,.05,color('#fcf0d3'),6);
+    ground(x+dz,z-dx,d,w,.05,color('#fcf0d3'),6);
   }
 });
 
@@ -56,22 +81,27 @@ for (const side of [-1,1]) {
 box(puzzle.x,.82,puzzle.z,1.05,.71,.06,panelPaint,10);
 for (let row=0; row<3; row++) for (let column=0; column<3; column++) {
   const x = puzzle.x + (column-1)*.237, y = 1.02-row*.20;
-  box(x,y,puzzle.z-.04,.207,.174,.048,color('#d8bd8d'),10);
+  box(x,y,puzzle.z+.04,.207,.174,.048,color('#d8bd8d'),10);
   if (row === column) {
     for (const direction of [-1,1]) {
-      cylinder([x-.039,y-.039*direction,puzzle.z-.07],
-        [x+.039,y+.039*direction,puzzle.z-.07],.008,.008,panelPaint,0,6);
+      cylinder([x-.039,y-.039*direction,puzzle.z+.07],
+        [x+.039,y+.039*direction,puzzle.z+.07],.008,.008,panelPaint,0,6);
     }
   } else if (row+column === 2) {
     for (let step=0; step<10; step++) {
       const a=step*Math.PI/5,b=(step+1)*Math.PI/5;
-      cylinder([x+.048*Math.cos(a),y+.048*Math.sin(a),puzzle.z-.07],
-        [x+.048*Math.cos(b),y+.048*Math.sin(b),puzzle.z-.07],.007,.007,panelPaint,0,5);
+      cylinder([x+.048*Math.cos(a),y+.048*Math.sin(a),puzzle.z+.07],
+        [x+.048*Math.cos(b),y+.048*Math.sin(b),puzzle.z+.07],.007,.007,panelPaint,0,5);
     }
   }
 }
 obstacle(puzzle.x,puzzle.z,.55);
-fence(-4.5,-9.5,4.5,-9.5,.02,.83,false);fence(-4.5,-9.5,-4.5,.25,.02,.83,false);fence(4.5,-9.5,4.5,.25,.02,.83,false);fence(-4.5,.25,-1.05,.25,.02,.83,false);fence(1.05,.25,4.5,.25,.02,.83,false);
+fence(-4.87,-9.5,4.5,-9.5,.02,.83,false);
+fence(4.5,-9.5,4.5,.25,.02,.83,false);
+fence(-4.87,1.12,-1.62,1.12,.02,.83,false);
+fence(-1.62,1.12,-1.62,.25,.02,.83,false);
+fence(-1.62,.25,entry[0]-.04,.25,.02,.83,false);
+fence(entry[1]+.04,.25,4.5,.25,.02,.83,false);
 {const begin=geom.length,beginColl=coll.length;const slideStart=geom.length;
 for(let x of [-6.75,-5.15])for(let z of [.45,1.95])box(x,1.70,z,.13,3.40,.13,C.wood,4);box(-5.95,1.15,1.2,1.78,.14,1.67,C.wood,4);for(let i=0;i<7;i++){box(-6.72,1.63,.5+i*.23,.08,.76,.075,C.wood,4);box(-5.18,1.63,.5+i*.23,.08,.76,.075,C.wood,4)}for(let side of [-1,1]){for(let i=0;i<9;i++){let z=.13+i*.245,center=-5.95;let a=[center,3.90,z],b=[center+side*1.12,3.33,z],c=[center+side*1.12,3.33,z+.24],d=[center,3.90,z+.24];quad(a,b,c,d,mul(C.wood,R(.85,1.2)),4,[0,1,0]);quad(add(a,[0,-.09,0]),add(b,[0,-.09,0]),add(c,[0,-.09,0]),add(d,[0,-.09,0]),mul(C.wood,.8),4,[0,-1,0]);quad(b,add(b,[0,-.09,0]),add(c,[0,-.09,0]),c,C.wood,4);}}cylinder([-5.95,3.91,.06],[-5.95,3.91,2.35],.045,.045,C.wood,4,10);
 for(let z of [.45,1.95]){cylinder([-6.75,3.37,z],[-5.95,3.81,z],.05,.05,C.wood,4,10);cylinder([-5.95,3.81,z],[-5.15,3.37,z],.05,.05,C.wood,4,10);cylinder([-6.75,3.35,z],[-5.15,3.35,z],.05,.05,C.wood,4,10);}
@@ -94,11 +124,13 @@ for(let i=0;i<slide.length-1;i++){
  quad(add(a,[-.39,-.024,0]),add(a,[.39,-.024,0]),add(b,[.39,-.024,0]),add(b,[-.39,-.024,0]),mul(C.yellow,.67),10);
 }
 
-for(let i=begin;i<geom.length;i+=10){geom[i]+=7.45;geom[i+2]-=7;}for(let i=beginColl;i<coll.length;i++){coll[i].x+=7.45;coll[i].z-=7;}}
+const dx=slideLayout.x+5.95;
+for(let i=begin;i<geom.length;i+=10){geom[i]+=dx;geom[i+2]+=slideLayout.zOffset;}for(let i=beginColl;i<coll.length;i++){coll[i].x+=dx;coll[i].z+=slideLayout.zOffset;}}
 {const begin=geom.length,beginRide=movingRanges.length;{let x=-9.45,z=5.0;disk(x,z,.38,.38,.061,color('#c9a04a'),6,32);let last=[x+.11,.09,z];for(let i=1;i<=96;i++){let a=i/96*Math.PI*14,p=[x+Math.cos(a)*.11,.09+i/96*.36,z+Math.sin(a)*.11];cylinder(last,p,.025,.025,C.metal,9,6);last=p;}let riderStart=geom.length;let c=color('#d99a28');ell(x,.57,z,.18,.24,.36,c,10,14,9);ell(x,.88,z-.20,.14,.23,.18,c,10,12,8);ell(x,.80,z-.36,.15,.095,.14,c,10,12,8);for(let k of [-1,1]){ell(x+k*.10,1.06,z-.19,.045,.12,.055,c,10,8,5);ell(x+k*.135,.93,z-.28,.022,.028,.025,color('#403325'),0,8,5);cylinder([x+k*.12,.8,z-.16],[x+k*.27,.8,z-.16],.028,.028,C.metal,9,8);}box(x,.74,z+.11,.22,.055,.25,color('#6c4934'),10);for(let side of [-1,1])cylinder([x+side*.10,.28,z-.29],[x+side*.27,.28,z-.29],.021,.021,C.metal,9,8);movingRanges.push({kind:'rider',start:riderStart,end:geom.length,pivot:[x,.45+siteY(x,z),z]});}
 
 
-for(let i=begin;i<geom.length;i+=10){geom[i]+=6.45;geom[i+2]-=9.5;}for(let i=beginRide;i<movingRanges.length;i++){const p=movingRanges[i].pivot;p[0]+=6.45;p[2]-=9.5;p[1]=.45+siteY(p[0],p[2]);}}obstacle(-3,-4.5,.43);
+const dx=rider.x+9.45,dz=rider.z-5;
+for(let i=begin;i<geom.length;i+=10){geom[i]+=dx;geom[i+2]+=dz;}for(let i=beginRide;i<movingRanges.length;i++){const p=movingRanges[i].pivot;p[0]+=dx;p[2]+=dz;p[1]=.45+siteY(p[0],p[2]);}}obstacle(rider.x,rider.z,.43);
 // A compact open shade pergola: indicative sections, structural design to be checked.
 const timber=color('#8e7756'),steel=color('#535d57');
 for(let x of [-4.55,-1.15])for(let z of [4.05,8.45]){box(x,.065,z,.30,.13,.30,C.cream,3);box(x,1.37,z,.14,2.62,.14,timber,4);box(x,.18,z,.17,.24,.17,steel,9);obstacle(x,z,.10);}
