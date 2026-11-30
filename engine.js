@@ -156,6 +156,221 @@ const player={x:0,z:8.8,a:0,phase:0,speed:0,shirt:color('#e8e1d4'),pants:color('
   for(let j=0;j<3;j++)L([foot[0]-.026,foot[1]+.011,foot[2]-.055-j*.015],[foot[0]+.026,foot[1]+.011,foot[2]-.055-j*.015],.002,.002,color('#a7a397'),14,4);
  }
 }
+// The visitor model is built from continuous profiles across anatomical landmarks.
+// The player rig above still handles the interactive seats and equipment poses.
+function drawVisitor(person,time,eye) {
+  if (!window.ParkPeople) { human(person,time); return; }
+  const size=person.stature/1.77;
+  const {shoulder,waist,hip:hipWidth,chest,shirt,pants,skin,hairStyle}=person;
+  const distance=Math.hypot(person.x-eye[0],person.z-eye[2]);
+  const segments=distance<5?16:distance<11?12:8;
+  const timeSeconds=time*.001;
+  const gaze=person.look||0;
+  const phase=person.phase||0, weight=person.gait?.weight||0;
+  const ca=Math.cos(person.a),sa=Math.sin(person.a);
+  const base=surfaceY(person.x,person.z);
+  const torsoYaw=Math.sin(phase)*.090*weight;
+  const hipYaw=-Math.sin(phase)*.063*weight;
+  const sideShift=Math.sin(phase)*.020*weight;
+  const breath=Math.sin(timeSeconds*1.65+person.seed)*.004;
+
+  function rotateY([x,y,z],angle) {
+    const c=Math.cos(angle),s=Math.sin(angle);
+    return [x*c+z*s,y,z*c-x*s];
+  }
+  function place([x,y,z]) { return [person.x+x*ca+z*sa,base+y,person.z+z*ca-x*sa]; }
+  function normal([x,y,z]) { return [x*ca+z*sa,y,z*ca-x*sa]; }
+  function upper(v) {
+    const turn=rotateY(v,torsoYaw);
+    turn[0]+=sideShift;
+    return turn;
+  }
+
+  function shell(rows, tint, material, transform=place, turnNormal=normal, sides=segments) {
+    const rings=rows.map(([centre,width,depth],i)=>{
+      const axis=norm(sub(rows[Math.min(i+1,rows.length-1)][0],rows[Math.max(i-1,0)][0]));
+      const right=norm(sub([1,0,0],mul(axis,axis[0])));
+      const front=cross(axis,right);
+      const delta=sub(rows[Math.min(i+1,rows.length-1)][0],rows[Math.max(i-1,0)][0]);
+      const length=Math.max(.001,Math.hypot(...delta));
+      const dw=(rows[Math.min(i+1,rows.length-1)][1]-rows[Math.max(i-1,0)][1])/length;
+      const dd=(rows[Math.min(i+1,rows.length-1)][2]-rows[Math.max(i-1,0)][2])/length;
+      return Array.from({length:sides},(_,j)=>{
+        const a=j*2*Math.PI/sides, c=Math.cos(a), s=Math.sin(a);
+        const position=add(centre,add(mul(right,c*width),mul(front,s*depth)));
+        const radial=add(mul(right,c/Math.max(.004,width)),mul(front,s/Math.max(.004,depth)));
+        const n=norm(sub(norm(radial),mul(axis,dw*c*c+dd*s*s)));
+        return [transform(position),turnNormal(n)];
+      });
+    });
+    for (let i=1;i<rings.length;i++) for (let j=0;j<sides;j++) {
+      const next=(j+1)%sides;
+      const [a,na]=rings[i-1][j], [b,nb]=rings[i-1][next];
+      const [c,nc]=rings[i][next], [d,nd]=rings[i][j];
+      tri(a,b,c,tint,material,[na,nb,nc]);
+      tri(a,c,d,tint,material,[na,nc,nd]);
+    }
+  }
+
+  function oval(centre, rx, ry, rz, tint, material, transform=place, turnNormal=normal, n=10, k=6) {
+    const start=geom.length;
+    ell(...centre,rx,ry,rz,tint,material,n,k);
+    for (let i=start;i<geom.length;i+=10) {
+      const point=transform([geom[i],geom[i+1],geom[i+2]]);
+      const direction=turnNormal([geom[i+3],geom[i+4],geom[i+5]]);
+      for (let j=0;j<3;j++) { geom[i+j]=point[j]; geom[i+3+j]=direction[j]; }
+    }
+  }
+  const topPlace = point => place(upper(point));
+  const topNormal = point => normal(rotateY(point,torsoYaw));
+
+  function footTarget(side) {
+    const target=person.gait?.foot(side);
+    if (!target) return { ankle:[side*hipWidth*.57,.083*size,person.sit?-.46*size:0], pitch:0, turn:side*.06 };
+    const [x,,z]=rotateY([target.x-person.x,0,target.z-person.z],-person.a);
+    const pitch=target.pitch;
+    const pivot=(.078*Math.cos(pitch)+Math.max(.066*Math.sin(pitch),-.17*Math.sin(pitch)))*size;
+    return { ankle:[x,target.y-base+pivot,z],pitch,turn:wrapAngle(target.yaw-person.a) };
+  }
+  const feet=[footTarget(-1),footTarget(1)];
+  const thigh=.431*size, shin=.428*size;
+  let pelvis=(person.sit?.584:.882)*size+(.012-.012*Math.cos(phase*2))*weight;
+  if (!person.sit) {
+    for (const [i,foot] of feet.entries()) {
+      const side=i===0?-1:1;
+      const horizontal=Math.hypot(foot.ankle[0]-side*hipWidth*.55,foot.ankle[2]);
+      const reachable=Math.sqrt(Math.max(.20,(thigh+shin-.006)**2-horizontal**2));
+      pelvis=Math.min(pelvis,foot.ankle[1]+reachable);
+    }
+  }
+  const rise=pelvis-.882*size;
+  const y = height => height*size+rise;
+  const hipPlace=point=>place(rotateY(point,hipYaw));
+  const hipNormal=point=>normal(rotateY(point,hipYaw));
+  shell([[[0,pelvis-.105,.010],hipWidth*.67,.082],[[0,pelvis-.043,.012],hipWidth,.117],
+        [[0,pelvis+.068,.008],hipWidth*.98,.113],[[0,pelvis+.112,.003],waist,.102]],pants,14,hipPlace,hipNormal);
+  shell([[[0,y(.947),.006],hipWidth*.99,.110],[[0,y(1.02),.006],hipWidth*.95,.113],
+        [[0,y(1.10),.002],waist,.101],[[0,y(1.20),.006],waist*1.05,chest*.93],
+        [[0,y(1.29),.006],shoulder*.94,chest+breath],[[0,y(1.37),.012],shoulder,chest*.91],
+        [[0,y(1.425),.001],shoulder*.91,chest*.73],[[0,y(1.468),-.010],.098*size,.064*size],
+        [[0,y(1.474),-.013],.054*size,.045*size]],shirt,14,topPlace,topNormal);
+  const collar=mul(shirt,.72);
+  shell([[[0,y(1.470),-.008],.056*size,.050*size],[[0,y(1.490),-.008],.055*size,.046*size]],collar,14,topPlace,topNormal);
+  shell([[[0,y(1.48),-.009],.049*size,.044*size],[[0,y(1.54),-.011],.046*size,.045*size],
+        [[0,y(1.57),-.015],.049*size,.049*size]],skin,15,topPlace,topNormal);
+  if (person.shirtStyle==='placket' && segments>=12) {
+    for (const height of [1.29,1.34,1.39]) {
+      oval([0,y(height),-chest*.92],.003,.003,.002,mul(shirt,1.5),9,topPlace,topNormal,6,4);
+    }
+  }
+
+  const headTurn=gaze+Math.sin(timeSeconds*.42+person.seed)*.037;
+  const headPlace=point=>topPlace(rotateY(point,headTurn));
+  const headNormal=point=>topNormal(rotateY(point,headTurn));
+  const headColour=color(hairStyle==='hat'?'#463e32':'#201c19');
+  const faceScale=person.faceWidth;
+  const jawScale=person.jawWidth;
+  const noseScale=person.noseWidth;
+  const faceRows = [
+    [1.537,-.043,.041*jawScale,.034],[1.563,-.009,.066*jawScale,.065],[1.592,.004,.078*jawScale,.083],
+    [1.620,.008,.087,.093],[1.650,.014,.086,.094],[1.681,.012,.085,.094],
+    [1.714,.015,.075,.086],[1.744,.014,.047,.062],[1.758,.013,.009,.012],
+  ];
+  shell(faceRows.map(([height,z,width,depth])=>[[0,y(height),z*size],width*size*faceScale,depth*size]),skin,15,headPlace,headNormal);
+  const detail=(x,h,z,w,dy,d,tint,material=15,n=9,k=6)=>oval([x*size,y(h),z*size],w*size,dy*size,d*size,tint,material,headPlace,headNormal,n,k);
+  if (hairStyle==='hat') {
+    const cap=color('#6c7564');
+    detail(0,1.717,.012,.092,.058,.096,cap,14);
+    detail(0,1.695,-.078,.087,.009,.078,cap,14);
+  } else {
+    const hairRings=Array.from({length:7},(_,i)=>Array.from({length:segments+4},(_,j)=>{
+      const angle=j*2*Math.PI/(segments+4);
+      const front=-Math.sin(angle);
+      const hairline=1.43-.34*front+(hairStyle==='bun'?.055:0)+.035*Math.sin(angle*4);
+      const latitude=hairline*i/6;
+      const direction=[Math.cos(angle)*Math.sin(latitude),Math.cos(latitude),Math.sin(angle)*Math.sin(latitude)];
+      const texture=(hairStyle==='bun'?.001:.0023)*Math.sin(j*2.13+i*1.6);
+      const width=(.095*faceScale+texture)*size, height=(.118+texture)*size, depth=(.110+texture)*size;
+      return [
+        headPlace([direction[0]*width,y(1.650)+direction[1]*height,.014*size+direction[2]*depth]),
+        headNormal(norm([direction[0]/width,direction[1]/height,direction[2]/depth])),
+      ];
+    }));
+    for (let i=1;i<hairRings.length;i++) for (let j=0;j<hairRings[i].length;j++) {
+      const next=(j+1)%hairRings[i].length;
+      const [a,na]=hairRings[i-1][j], [b,nb]=hairRings[i-1][next];
+      const [c,nc]=hairRings[i][next], [d,nd]=hairRings[i][j];
+      const shade=mul(headColour,1+.12*Math.sin(j*2.13+i*.67));
+      tri(a,b,c,shade,16,[na,nb,nc]);
+      tri(a,c,d,shade,16,[na,nc,nd]);
+    }
+    if (hairStyle==='bun') {
+      detail(0,1.723,.109,.043,.043,.047,headColour,16,12,8);
+      detail(0,1.715,.083,.051,.033,.036,mul(headColour,1.13),16);
+    }
+  }
+  const blinkCycle=(timeSeconds+person.seed*.83)%4.1;
+  const eyeHeight=blinkCycle<.14?.0032+.002*Math.cos(blinkCycle/.14*Math.PI*2):.0052;
+  for (const side of [-1,1]) {
+    detail(side*.088*faceScale,1.637,.009,.015,.026,.020,skin);
+    if (segments<12) continue;
+    detail(side*.093*faceScale,1.633,-.002,.006,.013,.007,mul(skin,.75));
+    detail(side*.034,1.659,-.069,.018,.008,.007,mul(skin,.91));
+    detail(side*.034,1.655,-.072,.012,eyeHeight,.005,color('#9e9485'));
+    detail(side*.033+gaze*.004,1.655,-.076,.0046,eyeHeight*.95,.0025,headColour,16,7,5);
+    detail(side*.036,1.673,-.071,.016,.0033,.004,headColour,16,8,4);
+    detail(side*.013*noseScale,1.621,-.091,.006,.004,.005,mul(skin,.84),15,7,5);
+  }
+  detail(0,1.639,-.080,.010*noseScale,.019,.015,skin);
+  detail(0,1.625,-.095,.012*noseScale,.009,.013,skin);
+  if (segments>=12) {
+    detail(0,1.596,-.080,.019,.0045,.007,mul(skin,.62));
+    detail(0,1.590,-.079,.016,.0035,.005,mul(skin,.83));
+  }
+
+  for (const [i,side] of [-1,1].entries()) {
+    const armPhase=phase+(i===0?0:Math.PI);
+    const armLength=person.armLength;
+    const shoulderJoint=[side*shoulder*.91,y(1.397),.006];
+    const swing=Math.cos(armPhase)*.32*weight;
+    const forearmAngle=swing-.14-Math.max(0,-swing)*.35;
+    let elbow=add(shoulderJoint,[side*.035,-Math.cos(swing)*armLength*.49,Math.sin(swing)*armLength*.49]);
+    let wrist=add(elbow,[side*.007,-Math.cos(forearmAngle)*armLength*.45,Math.sin(forearmAngle)*armLength*.45]);
+    if (person.sit) {
+      elbow=[side*(shoulder+.012),y(1.12),-.066];
+      wrist=[side*hipWidth*.68,pelvis+.032,-.276*size];
+    }
+    const cuff=mix(shoulderJoint,elbow,person.shirtStyle==='long'?.94:.65);
+    const forearm=mix(elbow,wrist,.43);
+    const armSize=size*person.limbWidth;
+    shell([[shoulderJoint,.054*armSize,.060*armSize],[mix(shoulderJoint,cuff,.42),.059*armSize,.056*armSize],
+           [cuff,.041*armSize,.044*armSize]],shirt,14,topPlace,topNormal);
+    shell([[cuff,.039*armSize,.039*armSize],[elbow,.037*armSize,.039*armSize],
+           [forearm,.039*armSize,.036*armSize],[wrist,.027*armSize,.023*armSize]],skin,15,topPlace,topNormal);
+    const handAxis=norm(sub(wrist,elbow));
+    const palm=add(wrist,mul(handAxis,.042*size));
+    const fingertips=add(wrist,mul(handAxis,.086*size));
+    shell([[wrist,.026*armSize,.023*armSize],[palm,.033*armSize,.018*armSize],
+           [fingertips,.016*armSize,.008*armSize]],skin,15,topPlace,topNormal,Math.max(8,segments-4));
+    if (segments>=12) oval([palm[0]-side*.021*size,palm[1]+.008*size,palm[2]-.014*size],.010*size,.023*size,.010*size,skin,15,topPlace,topNormal,7,5);
+
+    const foot=feet[i];
+    const hip=rotateY([side*hipWidth*.55+sideShift*.28,pelvis,0],hipYaw);
+    const {knee,ankle}=ParkPeople.solveKnee(hip,foot.ankle,thigh,shin);
+    const leg=size*person.limbWidth;
+    shell([[hip,.081*leg,.092*leg],[mix(hip,knee,.34),.079*leg,.074*leg],
+           [mix(hip,knee,.73),.062*leg,.059*leg],[knee,.049*leg,.052*leg],
+           [mix(knee,ankle,.39),.052*leg,.054*leg],[mix(knee,ankle,.78),.038*leg,.034*leg],
+           [ankle,.034*leg,.034*leg]],pants,14);
+    const cp=Math.cos(foot.pitch),sp=Math.sin(foot.pitch);
+    function shoeRotation([x,y,z]) { return rotateY([x,y*cp-z*sp,y*sp+z*cp],foot.turn); }
+    const shoeAt=point=>place(add(foot.ankle,shoeRotation(point)));
+    const shoeNormal=point=>normal(shoeRotation(point));
+    oval([0,-.035*size,-.048*size],.053*size,.039*size,.116*size,person.footwear,10,shoeAt,shoeNormal,segments,6);
+    oval([0,-.065*size,-.049*size],.055*size,.012*size,.117*size,color('#c1b8a3'),10,shoeAt,shoeNormal,segments,5);
+  }
+}
+
 const physics=new ParkPhysics({x:player.x,z:player.z,groundHeight:surfaceY,canOccupy:can});let wasActivity=false;const keys={};let yaw=0,pitch=.22,mode=0,started=true,orbitDistance=4.5,aerialDistance=25,camDist=4.5;let drag=false,lastX=0,lastY=0;
 function orient(dx,dy){yaw=((yaw-dx)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);pitch=clamp(pitch+dy,mode===2?.18:-1.48,1.48)}function nextMode(){mode=(mode+1)%3;document.getElementById('camera').value=String(mode);pitch=mode===2?.86:mode===1?0:.22;camDist=orbitDistance;}
 cv.addEventListener('dblclick',()=>{if(matchMedia('(pointer:fine)').matches&&!document.pointerLockElement)try{let p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}});
@@ -312,61 +527,95 @@ function swingGeometry() {
 
 
 const npcProfiles = [
-  { height: 1.03, build: .95, stride: 1.05, pace: .67, hairStyle: 'cropped', shirt: color('#546f63'), pants: color('#514839'), skin: color('#82533a') },
-  { height: .92, build: .88, stride: .93, pace: .57, hairStyle: 'bun', shirt: color('#9e654c'), pants: color('#353d45'), skin: color('#68412d') },
-  { height: 1.01, build: 1.08, stride: 1, pace: 0, hairStyle: 'hat', shirt: color('#606c80'), pants: color('#4a4841'), skin: color('#764a33') },
+  {
+    stature: 1.79, shoulder: .197, waist: .140, hip: .162, chest: .108,
+    limbWidth: 1, armLength: .55, faceWidth: 1.04, jawWidth: 1.04, noseWidth: .94,
+    pace: .67, stepLength: .68, stanceRatio: .61,
+    hairStyle: 'cropped', shirtStyle: 'placket', shirt: color('#546f63'), pants: color('#514839'),
+    skin: color('#82533a'), footwear: color('#4d4b46'), observe: { node: 2, seconds: 1.7, x: 1.3, z: -4.3 },
+  },
+  {
+    stature: 1.64, shoulder: .169, waist: .117, hip: .159, chest: .101,
+    limbWidth: .88, armLength: .51, faceWidth: .97, jawWidth: .90, noseWidth: 1.17,
+    pace: .57, stepLength: .57, stanceRatio: .64,
+    hairStyle: 'bun', shirtStyle: 'short', shirt: color('#9e654c'), pants: color('#353d45'),
+    skin: color('#68412d'), footwear: color('#797872'), observe: { node: 1, seconds: 1.15, x: -3.9, z: 6.4 },
+  },
+  {
+    stature: 1.80, shoulder: .205, waist: .164, hip: .179, chest: .121,
+    limbWidth: 1.09, armLength: .565, faceWidth: 1.03, jawWidth: 1.11, noseWidth: 1.10,
+    hairStyle: 'hat', shirtStyle: 'long',
+    shirt: color('#606c80'), pants: color('#4a4841'), skin: color('#764a33'), footwear: color('#463e34'),
+  },
 ];
-const npcs = PARK_LAYOUT.routes.map((route, i) => {
-  const [x,z] = route[0];
-  return { ...npcProfiles[i], x, z, a: i*1.3, phase: i*2, speed: 0, seed: i*3+2, route,
-    index: 1, blocked: 0, look: 0, physics: new ParkPhysics({x,z,groundHeight:surfaceY,canOccupy:can}) };
+const npcs = PARK_LAYOUT.routes.map((route,i) => {
+  const [x,z]=route[0], [nextX,nextZ]=route[1];
+  const profile=npcProfiles[i];
+  const gait=window.ParkPeople ? new ParkPeople.VisitorGait({
+    stepLength:profile.stepLength, hipWidth:profile.hip*.57, stanceRatio:profile.stanceRatio, groundHeight:surfaceY,
+  }) : null;
+  return { ...profile, height:profile.stature/1.77, x, z, a:Math.atan2(x-nextX,z-nextZ),
+    phase:0, speed:0, seed:i*3+2, route, index:1, blocked:0, look:0, pause:0, gait,
+    physics:new ParkPhysics({x,z,groundHeight:surfaceY,canOccupy:can}) };
 });
 npcs.push({...npcProfiles[2],x:-3.81,z:6.5,a:Math.PI*1.5,phase:0,speed:0,seed:7,sit:true,pose:'bench',look:0});
 
 function wrapAngle(angle) { return Math.atan2(Math.sin(angle), Math.cos(angle)); }
 function updateNPCs(dt) {
+  const people = [player,...npcs];
   for (const npc of npcs) {
-    const playerX = player.x-npc.x, playerZ = player.z-npc.z;
-    const playerDistance = Math.hypot(playerX, playerZ);
-    const glance = playerDistance < 2.6 ? clamp(wrapAngle(Math.atan2(-playerX,-playerZ)-npc.a),-.55,.55) : 0;
-    npc.look += (glance-npc.look)*Math.min(1,dt*3);
-    if (npc.sit) continue;
-
-    const [targetX,targetZ] = npc.route[npc.index];
-    let dx = targetX-npc.x, dz = targetZ-npc.z;
-    const distance = Math.hypot(dx,dz);
-    if (distance < .3) {
-      npc.index = (npc.index+1)%npc.route.length;
-      npc.blocked = 0;
+    const playerX=player.x-npc.x, playerZ=player.z-npc.z;
+    const playerDistance=Math.hypot(playerX,playerZ);
+    const playerAngle=wrapAngle(Math.atan2(-playerX,-playerZ)-npc.a);
+    const seesPlayer=playerDistance<2.6 && Math.abs(playerAngle)<1.45;
+    if (npc.sit) {
+      const glance=seesPlayer?clamp(playerAngle,-.65,.65):Math.sin(npc.seed+last*.0004)*.14;
+      npc.look+=(glance-npc.look)*Math.min(1,dt*2.7);
       continue;
     }
-    dx /= distance;
-    dz /= distance;
-    let waiting = playerDistance < .62;
-    for (const person of [player,...npcs]) {
+
+    npc.pause=Math.max(0,npc.pause-dt);
+    let [targetX,targetZ]=npc.route[npc.index];
+    if (npc.pause===0 && Math.hypot(targetX-npc.x,targetZ-npc.z)<.33) {
+      if (npc.index===npc.observe.node) npc.pause=npc.observe.seconds;
+      npc.index=(npc.index+1)%npc.route.length;
+      npc.blocked=0;
+      [targetX,targetZ]=npc.route[npc.index];
+    }
+    const distance=Math.max(.001,Math.hypot(targetX-npc.x,targetZ-npc.z));
+    const routeX=(targetX-npc.x)/distance, routeZ=(targetZ-npc.z)/distance;
+    let dx=routeX, dz=routeZ, waiting=npc.pause>0;
+    for (const person of people) {
       if (person === npc) continue;
-      const awayX = npc.x-person.x, awayZ = npc.z-person.z;
-      const spacing = Math.hypot(awayX,awayZ);
-      if (spacing < .42) waiting = true;
-      if (spacing > .01 && spacing < 1.2) {
-        const push = (1.2-spacing)*1.45;
-        dx += awayX/spacing*push;
-        dz += awayZ/spacing*push;
-      }
+      const awayX=npc.x-person.x, awayZ=npc.z-person.z;
+      const spacing=Math.hypot(awayX,awayZ);
+      if (spacing<.48) waiting=true;
+      if (spacing<.01 || spacing>=1.35) continue;
+      const rightBias=-(awayX*routeX+awayZ*routeZ)>.52*spacing?.62:0;
+      const influence=(1.35-spacing)/1.35;
+      dx+=(awayX/spacing*.74-routeZ*rightBias)*influence;
+      dz+=(awayZ/spacing*.74+routeX*rightBias)*influence;
     }
-    const previousDistance = npc.physics.distance;
-    npc.physics.step({x: waiting ? 0 : dx,z: waiting ? 0 : dz,running:false}, dt*npc.pace);
-    npc.x = npc.physics.x;
-    npc.z = npc.physics.z;
-    npc.lift = Math.max(0,npc.physics.y-siteY(npc.x,npc.z));
-    const walked = npc.physics.distance-previousDistance;
-    npc.speed += (walked/dt-npc.speed)*Math.min(1,dt*10);
-    npc.phase += walked*6.6/npc.stride;
-    if (npc.speed > .05) {
-      const direction = Math.atan2(-npc.physics.vx,-npc.physics.vz);
-      npc.a += wrapAngle(direction-npc.a)*Math.min(1,dt*6);
+    const previousDistance=npc.physics.distance;
+    npc.physics.step({x:waiting?0:dx,z:waiting?0:dz,running:false},dt*npc.pace);
+    npc.x=npc.physics.x;
+    npc.z=npc.physics.z;
+    npc.lift=Math.max(0,npc.physics.y-siteY(npc.x,npc.z));
+    const walked=npc.physics.distance-previousDistance;
+    npc.speed+=(Math.hypot(npc.physics.vx,npc.physics.vz)*npc.pace-npc.speed)*Math.min(1,dt*10);
+    const routeAngle=Math.atan2(-dz,-dx);
+    const observeAngle=Math.atan2(npc.x-npc.observe.x,npc.z-npc.observe.z);
+    if (npc.pause>0 || npc.speed>.05) {
+      const direction=npc.pause>0?observeAngle:Math.atan2(-npc.physics.vx,-npc.physics.vz);
+      const turn=npc.pause>0?1.8:5.4;
+      npc.a+=wrapAngle(direction-npc.a)*Math.min(1,dt*turn);
     }
-    npc.blocked = walked < .0005 ? npc.blocked+dt : 0;
+    const lookAhead=wrapAngle((npc.pause>0?observeAngle:routeAngle)-npc.a);
+    const glance=seesPlayer?playerAngle:lookAhead*.70;
+    npc.look+=(clamp(glance,-.62,.62)-npc.look)*Math.min(1,dt*3.8);
+    npc.gait?.step(npc,dt,walked);
+    npc.phase=npc.gait?npc.gait.phase*ParkPeople.TAU:npc.phase+walked*6.6;
+    npc.blocked=walked<.0005?npc.blocked+dt:0;
     if (npc.blocked > 3 && !waiting) {
       npc.index = (npc.index+1)%npc.route.length;
       npc.blocked = 0;
@@ -418,7 +667,7 @@ let renderScale=1,slowFrames=0,last=0;function frame(t){if(contextLost)return;le
 }else if(activity){wasActivity=true;}
 
 stepRides(dt);updateSwings(dt);animateActivity(dt);updateNPCs(dt);updateHint();if(Math.floor(t/250)!==Math.floor((t-dt*1000)/250)){document.body.dataset.position=[player.x.toFixed(3),player.z.toFixed(3),Number(player.lift||0).toFixed(3)].join(',');document.body.dataset.camera=String(mode);}let eye,center;const elev=siteY(player.x,player.z)+(player.lift||0)-(player.sit?.30:0),target=[player.x,1.32+elev,player.z],viewDir=[forward[0]*Math.cos(pitch),-Math.sin(pitch),forward[2]*Math.cos(pitch)];if(mode===1){eye=[player.x,1.65+elev,player.z];center=add(eye,viewDir);}else if(mode===2){center=[0,.35,0];eye=add(center,mul(viewDir,-aerialDistance*Math.max(1,cv.clientHeight/cv.clientWidth)));}else if(mode===3){center=[0,1,-4.7];eye=[0,5,4];}else{center=target;let offset=mul(viewDir,-1),allowed=orbitDistance;for(let d=.35;d<=orbitDistance;d+=.12){if(!cameraClear(add(target,mul(offset,d)))){allowed=Math.max(.35,d-.15);break;}}camDist=allowed<camDist?allowed:Math.min(allowed,camDist+(allowed-camDist)*Math.min(1,dt*8));eye=add(target,mul(offset,camDist));}
-geom=[];swingGeometry();parkBirds(t*.001);for(const npc of npcs)human(npc,t);if(mode!==1)human(player,t);let data=new Float32Array(geom);gl.bindBuffer(gl.ARRAY_BUFFER,moving.buf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);moving.count=data.length/10;
+geom=[];swingGeometry();parkBirds(t*.001);for(const npc of npcs)drawVisitor(npc,t,eye);if(mode!==1)human(player,t);let data=new Float32Array(geom);gl.bindBuffer(gl.ARRAY_BUFFER,moving.buf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);moving.count=data.length/10;
 let ratio=Math.min(devicePixelRatio||1,renderScale),w=Math.round(cv.clientWidth*ratio),h=Math.round(cv.clientHeight*ratio);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}shadowPass(dynamicShadow,moving);gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawSky(eye,center,w/h);gl.useProgram(pr);gl.uniform1f(uniforms.breeze,matchMedia('(prefers-reduced-motion: reduce)').matches?0:t*.001*ambience.wind);gl.uniformMatrix4fv(uniforms.vp,false,matmul(perspective(.92,w/h,.035,120),look(eye,center)));gl.uniformMatrix4fv(uniforms.light,false,light);gl.uniform3fv(uniforms.eye,eye);gl.uniform3fv(uniforms.sun,sun);gl.uniform3fv(uniforms.sunColor,ambience.lightColor);gl.uniform1f(uniforms.exposure,ambience.exposure);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,staticShadow.tex);gl.uniform1i(uniforms.shadow,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,dynamicShadow.tex);gl.uniform1i(uniforms.dynShadow,1);gl.uniform1f(uniforms.shadowSize,shadowSize);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,aoTex);gl.uniform1i(uniforms.ao,2);draw(scene);drawRides(pr);draw(moving);finishStartup();requestAnimationFrame(frame)}requestAnimationFrame(frame);
 
 
@@ -453,4 +702,3 @@ document.getElementById('returnEntrance').onclick=()=>{if(activity)leaveActivity
     if (boot) boot.textContent = error.message;
   }
 });
-
