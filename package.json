@@ -1,11 +1,11 @@
 {
   "name": "parc-urbain-3d",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Parc natif WebGL avec matériaux procéduraux et physique JavaScript",
+  "description": "Étude de parc de 200 m² avec implantation métrique, jeux et personnages natifs",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node tests/physics.cjs && node tests/world.cjs"
+    "test": "node tests/physics.cjs && node tests/world.cjs && node tests/rides.cjs && node tests/humans.cjs"
   }
 }
 

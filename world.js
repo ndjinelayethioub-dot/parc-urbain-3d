@@ -1,25 +1,12 @@
+importScripts('/layout.js');
 const V=(x=0,y=0,z=0)=>[x,y,z],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2])||1)),mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));let seed=81203;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}const R=(a,b)=>a+(b-a)*rand();function color(h){return [parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255].map(x=>Math.pow(x,2.2))}const C={grass:color('#849052'),path:color('#aeb0a5'),rubber:color('#ac7252'),cream:color('#d8d0bd'),metal:color('#5d625e'),wood:color('#98764e'),trunk:color('#6c5139'),leaf:color('#648b31'),yellow:color('#ffc42a'),skin:color('#70472d'),black:color('#34383d')};let geom=[],coll=[];function vertex(p,n,c,m=0){geom.push(p[0],p[1],p[2],n[0],n[1],n[2],c[0],c[1],c[2],m)}function tri(a,b,c,col,m=0,ns){let n=ns?null:norm(cross(sub(b,a),sub(c,a)));vertex(a,ns?ns[0]:n,col,m);vertex(b,ns?ns[1]:n,col,m);vertex(c,ns?ns[2]:n,col,m)}function quad(a,b,c,d,col,m=0,n){let ns=n?[n,n,n]:null;tri(a,b,c,col,m,ns);tri(a,c,d,col,m,ns)}function box(x,y,z,w,h,d,c,m=0,angle=0){let p=[];for(let yy of [-1,1])for(let zz of [-1,1])for(let xx of [-1,1]){let X=xx*w/2,Z=zz*d/2;p.push([x+X*Math.cos(angle)+Z*Math.sin(angle),y+yy*h/2,z-X*Math.sin(angle)+Z*Math.cos(angle)])}for(let f of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])quad(...f.map(i=>p[i]),c,m)}function cylinder(a,b,r1,r2,c,m=0,N=10){let axis=norm(sub(b,a)),u=norm(cross(axis,Math.abs(axis[1])>.9?[1,0,0]:[0,1,0])),v=cross(axis,u);for(let i=0;i<N;i++){let t=2*Math.PI*i/N,s=2*Math.PI*(i+1)/N,na=add(mul(u,Math.cos(t)),mul(v,Math.sin(t))),nb=add(mul(u,Math.cos(s)),mul(v,Math.sin(s))),p=add(a,mul(na,r1)),q=add(a,mul(nb,r1)),r=add(b,mul(nb,r2)),d=add(b,mul(na,r2));tri(p,q,r,c,m,[na,nb,nb]);tri(p,r,d,c,m,[na,nb,na]);tri(a,q,p,c,m,[mul(axis,-1),mul(axis,-1),mul(axis,-1)]);tri(b,d,r,c,m,[axis,axis,axis])}}function ell(x,y,z,rx,ry,rz,c,m=0,N=10,K=6){function pt(i,j){let a=2*Math.PI*i/N,b=Math.PI*j/K;let n=[Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a)];return [[x+n[0]*rx,y+n[1]*ry,z+n[2]*rz],norm([n[0]/rx,n[1]/ry,n[2]/rz])]}for(let j=0;j<K;j++)for(let i=0;i<N;i++){let a=pt(i,j),b=pt(i+1,j),d=pt(i,j+1),e=pt(i+1,j+1);tri(a[0],d[0],b[0],c,m,[a[1],d[1],b[1]]);tri(b[0],d[0],e[0],c,m,[b[1],d[1],e[1]])}}function ground(x,z,w,d,y,c,m){quad([x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],c,m,[0,1,0])}function disk(x,z,rx,rz,y,c,m=0,N=64){for(let i=0;i<N;i++){let a=i*2*Math.PI/N,b=(i+1)*2*Math.PI/N;tri([x,y,z],[x+rx*Math.cos(b),y,z+rz*Math.sin(b)],[x+rx*Math.cos(a),y,z+rz*Math.sin(a)],c,m,[[0,1,0],[0,1,0],[0,1,0]])}}function obstacle(x,z,r){coll.push({x,z,r})}function path(points,width){for(let i=0;i<points.length-1;i++){let a=points[i],b=points[i+1],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),n=[-dz/l*width/2,dx/l*width/2];quad([a[0]+n[0],.028,a[1]+n[1]],[b[0]+n[0],.028,b[1]+n[1]],[b[0]-n[0],.028,b[1]-n[1]],[a[0]-n[0],.028,a[1]-n[1]],C.path,2,[0,1,0]);disk(a[0],a[1],width/2,width/2,.029,C.path,2,24)}let p=points.at(-1);disk(p[0],p[1],width/2,width/2,.029,C.path,2,24)}
-// Site and surroundings
-ground(0,0,100,100,-.2,color('#b5a18b'),3);// Terrain modelled as a mesh; the swale is a real depression, not a painted surface.
-function siteY(x,z){let rise=.13+.007*(z+11.5);let ramp=clamp((z-8.1)/3.4,0,1)*clamp((2.0-Math.abs(x-4))/.7,0,1);return rise*(1-ramp);}
-function inSwale(x,z){return x>-8.2&&x<8.8&&z>-11.15&&z<-9.72;}
-let xs=[-13,-8.2,8.8,12.0,12.65,13],zs=[-11.5,-11.15,-9.72,-9.4,9.8,11.5];
-for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){let a=xs[i],b=xs[i+1],d=zs[j],e=zs[j+1];if(inSwale((a+b)/2,(d+e)/2)||(a===12&&d>=-9.4&&e<=9.8))continue;for(let x=a;x<b-.0001;x+=.5)for(let z=d;z<e-.0001;z+=.5){let xx=Math.min(b,x+.5),zz=Math.min(e,z+.5);ground((x+xx)/2,(z+zz)/2,xx-x,zz-z,0,C.grass,1);}}
-ground(0,15,100,5,-.13,color('#88837c'),3);ground(0,12.2,30,1.5,-.02,C.path,2);ground(0,-12.5,30,2,-.04,C.path,2);
-const main=[[4,11],[3.5,8],[1.6,6],[.2,3],[-.2,0],[.7,-3],[.1,-6],[-2.6,-8.5],[-6,-8.4],[-9,-7]];path(main,2.35);path([[.1,3],[3,4.8],[6.2,5],[9,3.2],[10,-1.7],[8.5,-5.1]],1.9);path([[.7,-3],[3,-4.3],[6,-5.8],[8.5,-5.1]],1.8);path([[-.2,0],[-2.8,1],[-3.8,3.2]],1.5);path([[4,11],[6.6,9.2],[9,7.6],[9,3.2]],1.5);
-function fence(x1,z1,x2,z2,base=.45,h=.9,wall=true){let dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),ang=Math.atan2(-dz,dx);let x=(x1+x2)/2,z=(z1+z2)/2;if(wall)box(x,base/2,z,len,base,.23,C.cream,3,ang);for(let y of [base+.06,base+h])box(x,y,z,len,.045,.045,C.metal,0,ang);let n=Math.ceil(len/.25);for(let i=0;i<=n;i++){let t=i/n;box(x1+dx*t,base+h/2,z1+dz*t,.032,h,.032,C.metal);if(i%8===0)box(x1+dx*t,base+h/2,z1+dz*t,.085,h+.1,.085,C.metal)}}fence(-13,-11.5,13,-11.5);fence(-13,-11.5,-13,11.5);fence(13,-11.5,13,11.5);fence(-13,11.5,2.5,11.5);fence(5.5,11.5,13,11.5);for(let x of [2.5,5.5]){box(x,1,11.5,.55,2,.55,C.cream,3);box(x,2.03,11.5,.65,.12,.65,C.cream);box(x,1.35,11.82,.13,.32,.08,C.metal,9);box(x,1.26,11.87,.09,.12,.023,color('#ffedc2'),7);}// gate open
-fence(2.6,11.5,2.6,10.1,.05,1.4,false);fence(5.4,11.5,5.4,10.1,.05,1.4,false);
-function building(x,z,w,d,h,c,face=1){box(x,h/2,z,w,h,d,c,3);box(x,h+.15,z,w+.18,.3,d+.18,C.cream,3);for(let yy=1.7;yy<h-.5;yy+=2.9)for(let xx=x-w/2+1.4;xx<x+w/2-.6;xx+=2.8){box(xx,yy,z+d/2+.015,1.16,1.55,.065,color('#262e31'));box(xx,yy+.75,z+d/2+.09,1.35,.12,.1,C.cream);for(let i=-1;i<=1;i++)box(xx+i*.29,yy,z+d/2+.08,.035,1.5,.06,C.metal);if(yy>3){box(xx,yy-.88,z+d/2+.56,2,.16,1.1,C.cream);for(let i=-4;i<=4;i++)box(xx+i*.22,yy-.36,z+d/2+1.05,.035,.9,.04,C.metal);box(xx,yy+.08,z+d/2+1.05,2,.06,.06,C.metal)}}}building(-8,-16,9,7,7.1,color('#aba9a2'));building(1,-16,9,7,8.7,color('#a14f3e'));building(10,-17,8,8,6.4,color('#e1d9cc'));building(-19,-3,8,18,6.4,color('#b7b4ab'));building(20,-4,9,15,7.8,color('#d4c3a8'));
-// Continue the neighborhood beyond the original camera view; south facade faces north.
-function southBuilding(x,z,w,d,h,c){let start=geom.length;building(x,z,w,d,h,c);for(let i=start;i<geom.length;i+=10){geom[i+2]=2*z-geom[i+2];geom[i+5]*=-1;}}
-for(let [x,z,w,d,h,c] of [[-10,24,9,8,6.5,'#b4a899'],[.3,25,10,9,8.3,'#e0d4bb'],[11,24,9,8,6.9,'#9e7966'],[22,23,9,9,5.8,'#c6c0b1'],[-21,23,9,9,7.1,'#b4b0a4']])southBuilding(x,z,w,d,h,color(c));
-ground(0,18.4,65,1.6,-.10,color('#a79b89'),3);ground(0,15.5,65,4.1,-.13,color('#77746f'),11);ground(-16,0,4,34,-.12,color('#85817a'),11);ground(16,0,4,34,-.12,color('#85817a'),11);
-for(let x=-29;x<30;x+=4.4)box(x,-.12,15.6,1.4,.012,.085,color('#d5cbb6'),3);
-for(let x of [-19,-9,2,12,22]){cylinder([x,-.1,18.8],[x,4.5,18.8],.07,.045,C.metal,9,10);cylinder([x,4.5,18.8],[x,4.75,17.8],.045,.035,C.metal,9,10);box(x,4.72,17.75,.23,.13,.48,C.metal,9);}
-// benches, lamps, landscape
-const benchSites=[],benchRanges=[];function bench(x,z,a=0){benchSites.push([x,z,a]);let start=geom.length;for(let k of [-.78,.78]){let xx=x+k*Math.cos(a),zz=z-k*Math.sin(a);box(xx,.095,zz,.30,.19,.65,C.cream,3,a);}let P=(X,Y,Z)=>[x+X*Math.cos(a)+Z*Math.sin(a),Y,z-X*Math.sin(a)+Z*Math.cos(a)];for(let i=0;i<5;i++){let p=P(0,.47,-.26+i*.13);box(...p,1.95,.075,.115,mul(C.wood,R(.86,1.12)),4,a)}for(let i=0;i<4;i++){let p=P(0,.72+i*.12,-.32);box(...p,1.95,.10,.07,C.wood,4,a)}for(let k of [-.78,.78]){let p=P(k,.25,0);box(...p,.13,.5,.65,C.metal,0,a);let q=P(k,.82,-.30);box(...q,.08,.75,.075,C.metal,0,a);let t=P(k,.75,.02);box(...t,.10,.055,.6,C.metal,0,a)}for(let k of [-.77,.77]){for(let i=0;i<5;i++){let p=P(k,.513,-.26+i*.13);cylinder(p,add(p,[0,.008,0]),.015,.015,color('#58534c'),9,8)}for(let i=0;i<4;i++){let p=P(k,.72+i*.12,-.278);let q=P(k,.72+i*.12,-.268);cylinder(p,q,.014,.014,color('#55514a'),9,8)}}obstacle(x,z,.8);benchRanges.push([start,geom.length]);}
-bench(-5,-8.5,Math.PI);bench(2.7,1.3,1.15);bench(8,-6.8,0);bench(10,1.8,-1.5);bench(-10,-5.8,.3);
-function lamp(x,z){cylinder([x,0,z],[x,.07,z],.12,.12,C.metal,9,14);cylinder([x,.07,z],[x,.86,z],.075,.065,C.metal,9,16);cylinder([x,.86,z],[x,1.06,z],.065,.065,color('#fff1ce'),7,16);for(let i=0;i<4;i++){let a=i*1.571,p=[x+Math.cos(a)*.067,.86,z+Math.sin(a)*.067];cylinder(p,add(p,[0,.2,0]),.009,.009,C.metal,9,5)}cylinder([x,1.06,z],[x,1.12,z],.088,.088,C.metal,9,16);cylinder([x,1.12,z],[x,1.135,z],.088,.055,C.metal,9,16)}function bin(x,z){cylinder([x,0,z],[x,.65,z],.20,.23,C.metal);for(let i=0;i<14;i++){let a=i*Math.PI/7;box(x+Math.cos(a)*.218,.32,z+Math.sin(a)*.218,.075,.58,.025,C.wood,4,-a+Math.PI/2)}cylinder([x,.65,z],[x,.70,z],.24,.24,C.metal,9,24);disk(x,z,.16,.16,.701,color('#141716'),0,24);obstacle(x,z,.25)}for(let p of [[2.6,8.2],[-1.8,6.2],[1.4,1.8],[-1.1,-4.3],[5.3,-3.8],[10,5.7],[-7,-7.1]])lamp(...p);bin(-1.8,4.3);bin(8.5,-3.6);
+
+const movingRanges=[];
+function siteY(x,z){return .008*(10-z);}
+function inSwale(){return false;}
+function fence(x1,z1,x2,z2,base=.45,h=.9,wall=true){let dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),ang=Math.atan2(-dz,dx);let x=(x1+x2)/2,z=(z1+z2)/2;if(wall)box(x,base/2,z,len,base,.23,C.cream,3,ang);for(let y of [base+.06,base+h])box(x,y,z,len,.045,.045,C.metal,0,ang);let n=Math.ceil(len/.25);for(let i=0;i<=n;i++){let t=i/n;box(x1+dx*t,base+h/2,z1+dz*t,.032,h,.032,C.metal);if(i%8===0)box(x1+dx*t,base+h/2,z1+dz*t,.085,h+.1,.085,C.metal)}}
+const benchSites=[],benchRanges=[];function bench(x,z,a=0){benchSites.push([x,z,a]);let start=geom.length;for(let k of [-.78,.78]){let xx=x+k*Math.cos(a),zz=z-k*Math.sin(a);box(xx,.095,zz,.30,.19,.65,C.cream,3,a);}let P=(X,Y,Z)=>[x+X*Math.cos(a)+Z*Math.sin(a),Y,z-X*Math.sin(a)+Z*Math.cos(a)];for(let i=0;i<5;i++){let p=P(0,.445,-.26+i*.13);box(...p,1.95,.075,.115,mul(C.wood,R(.86,1.12)),4,a)}for(let i=0;i<4;i++){let p=P(0,.72+i*.12,-.32);box(...p,1.95,.10,.07,C.wood,4,a)}for(let k of [-.78,.78]){let p=P(k,.25,0);box(...p,.13,.5,.65,C.metal,0,a);let q=P(k,.82,-.30);box(...q,.08,.75,.075,C.metal,0,a);let t=P(k,.67,.02);box(...t,.10,.055,.6,C.metal,0,a)}for(let k of [-.77,.77]){for(let i=0;i<5;i++){let p=P(k,.513,-.26+i*.13);cylinder(p,add(p,[0,.008,0]),.015,.015,color('#58534c'),9,8)}for(let i=0;i<4;i++){let p=P(k,.72+i*.12,-.278);let q=P(k,.72+i*.12,-.268);cylinder(p,q,.014,.014,color('#55514a'),9,8)}}coll.push({x,z,r:1.05,kind:'bench',halfWidth:1,halfDepth:.36,a});benchRanges.push([start,geom.length]);}
+
 const leafPalette=['#344b24','#49632c','#527331','#638337','#78963f','#8e9b48','#a2ad5b'].map(color);
 const barkPalette=['#68503a','#796149','#8b7257','#4a3c30'].map(color);
 function leaf(p,dir,len,w,col){let f=norm(dir),right=norm(cross(f,[0,1,0]));if(Math.hypot(...right)<.1)right=[1,0,0];let up=norm(cross(right,f)),tip=add(add(p,mul(f,len)),mul(up,-w*.14)),prevL=p,prevR=p,prevM=p;for(let i=1;i<=2;i++){let t=i/3,mid=add(add(p,mul(f,len*t)),mul(up,w*.18*Math.sin(t*Math.PI))),width=w*.5*Math.pow(Math.sin(Math.PI*t),.78),l=add(add(mid,mul(right,width)),mul(up,-width*.26)),r=add(add(mid,mul(right,-width)),mul(up,-width*.23));if(i===1){tri(p,l,mid,col,5);tri(p,mid,r,mul(col,.89),5);}else{quad(prevL,l,mid,prevM,col,5);quad(prevM,mid,r,prevR,mul(col,.89),5);}prevL=l;prevR=r;prevM=mid;}tri(prevL,tip,prevM,col,5);tri(prevM,tip,prevR,mul(col,.89),5);}
@@ -33,113 +20,62 @@ function tree(x,z,h,spread){let root=[x,0,z],mid=[x+R(-.13,.13),h*.37,z+R(-.12,.
  obstacle(x,z,.35);}
 function shrub(x,z,r){let red=rand()<.12,flowers=rand()<.26;for(let j=0;j<9;j++){let a=j*2.399+R(-.2,.2),d=r*R(.25,.98),p=[x+Math.cos(a)*d,R(.25,.94)*r,z+Math.sin(a)*d];spray([x,.045,z],p,7,r*1.45,red);for(let k=0;k<2;k++){let q=mix([x,.06,z],p,R(.5,.9)),ang=a+R(-1.6,1.6),b=[q[0]+Math.cos(ang)*r*.35,q[1]+r*R(.15,.48),q[2]+Math.sin(ang)*r*.35];spray(q,b,5,r*1.15,red);if(flowers&&rand()<.32){let col=color(rand()<.6?'#e5a3a2':'#e9d4b7');for(let u=0;u<5;u++){let a=u*1.256;leaf(b,[Math.cos(a),.22,Math.sin(a)],.055,.045,col)}ell(...b,.018,.02,.018,color('#d9a74c'),0,5,3);}}}}
 function palm(x,z,r){let base=[x,.04,z];for(let k=0;k<12;k++){let a=k*2.399,l=r*R(.65,1.1),tip=[x+Math.cos(a)*l,r*R(.18,.45),z+Math.sin(a)*l],arch=[x+Math.cos(a)*l*.45,r*R(.75,1.05),z+Math.sin(a)*l*.45];let p=base;for(let j=1;j<=12;j++){let t=j/12,q=add(add(mul(base,(1-t)*(1-t)),mul(arch,2*t*(1-t))),mul(tip,t*t));twig(p,q,.008,.004,leafPalette[3],5,3);for(let side of [-1,1]){let w=r*.26*Math.sin(Math.PI*t);leaf(q,[Math.cos(a+side*1.18),-.28,Math.sin(a+side*1.18)],w,w*.16,leafPalette[(k+j)%leafPalette.length]);}p=q;}}}
-self.postMessage({progress:'Construction de la végétation…'});const treeSites=[[-10,6.8,5.9,2.5],[-8.4,-4.6,5.0,2.0],[.3,-7.2,6.2,2.8],[11,1.5,6.2,2.8],[10.8,-8.1,5.3,2.4],[-11,-9.4,4.7,2.1],[5.8,7.1,3.5,1.2],[3.5,-.5,3.2,1.1]];const treeStart=geom.length;for(let p of treeSites)tree(...p);const treeEnd=geom.length;for(let i=0;i<32;i++){shrub(-12.2,-10.7+i*.67,R(.45,.75));if(i<2||i>30)shrub(11.3,-10.7+i*.67,R(.35,.55))}for(let i=0;i<32;i++){if(i<5||i>27)shrub(-12+i*.77,-10.6,R(.38,.65));if(i<18||i>23)shrub(-12+i*.77,10.6,R(.38,.7))}for(let p of [[-.2,-7.2],[5.8,7.1],[3.5,-.5]]){disk(p[0],p[1],1.25,1.05,.04,color('#77664b'),3,36);for(let i=0;i<10;i++){let a=i*.628;shrub(p[0]+Math.cos(a)*.8,p[1]+Math.sin(a)*.65,.32)}}
-for(let p of [[5,3],[10,-8],[-3,-9]])ell(p[0],.22,p[1],.55,.33,.37,color('#a99880'),3,9,5);
-// Playground oval and fence
-disk(-7.2,3.1,4.9,4.2,.044,C.rubber,6);disk(-8.6,4.2,1.3,1.15,.049,color('#d1a04a'),6);disk(-8.7,1.1,1.05,.7,.049,color('#60868b'),6);disk(-5.4,4,1,.8,.049,color('#658d8b'),6);for(let i=0;i<36;i++){if(i>=34||i<=2)continue;let a=i*2*Math.PI/36,b=(i+1)*2*Math.PI/36;fence(-7.2+4.95*Math.cos(a),3.1+4.25*Math.sin(a),-7.2+4.95*Math.cos(b),3.1+4.25*Math.sin(b),.03,.82,false)}
-// Play tower, roof and slide (fallback)
-const slideStart=geom.length;
-for(let x of [-6.75,-5.15])for(let z of [.45,1.95])box(x,1.05,z,.13,2.1,.13,C.wood,4);box(-5.95,1.15,1.2,1.78,.14,1.67,C.wood,4);for(let i=0;i<7;i++){box(-6.72,1.63,.5+i*.23,.08,.76,.075,C.wood,4);box(-5.18,1.63,.5+i*.23,.08,.76,.075,C.wood,4)}for(let side of [-1,1]){for(let i=0;i<9;i++){let z=.13+i*.245,center=-5.95;let a=[center,2.95,z],b=[center+side*1.12,2.38,z],c=[center+side*1.12,2.38,z+.24],d=[center,2.95,z+.24];quad(a,b,c,d,mul(C.wood,R(.85,1.2)),4,[0,1,0]);quad(add(a,[0,-.09,0]),add(b,[0,-.09,0]),add(c,[0,-.09,0]),add(d,[0,-.09,0]),mul(C.wood,.8),4,[0,-1,0]);quad(b,add(b,[0,-.09,0]),add(c,[0,-.09,0]),c,C.wood,4);}}cylinder([-5.95,2.96,.06],[-5.95,2.96,2.35],.045,.045,C.wood,4,10);
-let slide=[[-5.95,1.22,1.95],[-5.95,1.1,2.45],[-5.95,.76,3.0],[-5.95,.35,3.55],[-5.95,.12,4.15],[-5.95,.11,4.5]];const knots=slide;slide=[];for(let i=0;i<knots.length-1;i++)for(let j=0;j<8;j++){let t=j/8,a=knots[Math.max(0,i-1)],b=knots[i],c=knots[i+1],d=knots[Math.min(knots.length-1,i+2)];slide.push(b.map((v,k)=>.5*((2*v)+(-a[k]+c[k])*t+(2*a[k]-5*v+4*c[k]-d[k])*t*t+(-a[k]+3*v-3*c[k]+d[k])*t*t*t)));}slide.push(knots.at(-1));for(let i=0;i<slide.length-1;i++){let a=slide[i],b=slide[i+1];quad(add(a,[-.36,0,0]),add(b,[-.36,0,0]),add(b,[.36,0,0]),add(a,[.36,0,0]),C.yellow,10);for(let k of [-.36,.36]){let p=add(a,[k,.08,0]),q=add(b,[k,.08,0]);cylinder(p,q,.07,.07,C.yellow,10,12)}}for(let k=0;k<6;k++){box(-5.95,.15+k*.18,.15-k*.14,.72,.065,.16,C.wood,4)}obstacle(-5.95,1.1,1.0);const slideEnd=geom.length;
-for(let x of [-10.65,-8.15])for(let d of [-1,1])cylinder([x,0,1.5+d*.83],[x,2.15,1.5],.065,.065,C.metal);cylinder([-10.85,2.15,1.5],[-7.95,2.15,1.5],.085,.085,C.wood,4);obstacle(-9.4,1.5,1.1);
-// Pergola: structurally connected mono-pitch roof, conceptual not engineered.
-ground(7,-5.5,6.5,4.9,.055,C.path,2);
-const roofY=x=>3.10+(x-4.3)*.125,roofCol=color('#d9d7ca'),steel=color('#555b58');
-function beam(a,b,w,h,col,mat=9){let axis=norm(sub(b,a)),u=norm(cross(axis,[0,0,1]));if(Math.hypot(...u)<.1)u=norm(cross(axis,[0,1,0]));let v=norm(cross(axis,u));let corners=p=>[add(add(p,mul(u,-h/2)),mul(v,-w/2)),add(add(p,mul(u,h/2)),mul(v,-w/2)),add(add(p,mul(u,h/2)),mul(v,w/2)),add(add(p,mul(u,-h/2)),mul(v,w/2))];let A=corners(a),B=corners(b);quad(A[3],A[2],A[1],A[0],col,mat);quad(...B,col,mat);for(let i=0;i<4;i++)quad(A[i],A[(i+1)%4],B[(i+1)%4],B[i],col,mat);}
-for(let x of [4.3,9.7])for(let z of [-7.6,-3.4]){let h=roofY(x)-.19;box(x,h/2,z,.15,h,.15,steel,9);box(x,.095,z,.32,.13,.32,C.cream,3);for(let dx of [-.105,.105])for(let dz of [-.105,.105])cylinder([x+dx,.16,z+dz],[x+dx,.18,z+dz],.023,.023,steel,9,8);}
-for(let x of [4.3,9.7])box(x,roofY(x)-.13,-5.5,.19,.22,4.55,steel,9);
-for(let z of [-7.6,-5.5,-3.4])beam([4.04,roofY(4.04),z],[9.96,roofY(9.96),z],.12,.19,steel);
-for(let x=4.1;x<=9.95;x+=.75)box(x,roofY(x)+.11,-5.5,.09,.08,4.85,steel,9);
-// Corrugations run down the slope (not across it); panel ends overlap the supporting structure.
-for(let i=0;i<100;i++){let z0=-8.04+i*.0508,z1=z0+.0508;let wave=j=>.018*Math.cos(j*Math.PI/2);let A=[3.94,roofY(3.94)+.16+wave(i),z0],B=[10.12,roofY(10.12)+.16+wave(i),z0],D=[3.94,roofY(3.94)+.16+wave(i+1),z1],E=[10.12,roofY(10.12)+.16+wave(i+1),z1];quad(A,D,E,B,roofCol,9,norm([-.125,1,0]));quad(add(A,[0,-.012,0]),add(B,[0,-.012,0]),add(E,[0,-.012,0]),add(D,[0,-.012,0]),mul(roofCol,.76),9);}
-for(let z of [-8.04,-2.96])beam([3.91,roofY(3.91)+.15,z],[10.15,roofY(10.15)+.15,z],.065,.10,roofCol);
-// Open U-shaped gutter on low eave and downpipe to a covered collection point.
-box(3.87,roofY(3.94)+.045,-5.5,.22,.035,5.15,steel,9);for(let x of [3.77,3.97])box(x,roofY(3.94)+.10,-5.5,.032,.12,5.15,steel,9);cylinder([3.87,roofY(3.94)+.05,-7.9],[4.03,roofY(3.94)-.17,-7.9],.045,.045,steel,9,16);cylinder([4.03,roofY(3.94)-.17,-7.9],[4.03,.14,-7.9],.045,.045,steel,9,16);box(4.03,.045,-7.9,.35,.085,.35,C.cream,3);for(let i=0;i<5;i++)box(3.89+i*.07,.09,-7.9,.035,.025,.30,steel,9);
-bench(6,-6.8,Math.PI);bench(8,-4.1,0);
-// Small spring rider with a coiled steel base and molded body.
-{let x=-9.45,z=5.0;disk(x,z,.38,.38,.061,color('#c9a04a'),6,32);let last=[x+.11,.09,z];for(let i=1;i<=96;i++){let a=i/96*Math.PI*14,p=[x+Math.cos(a)*.11,.09+i/96*.36,z+Math.sin(a)*.11];cylinder(last,p,.025,.025,C.metal,9,6);last=p;}let c=color('#d99a28');ell(x,.57,z,.18,.24,.36,c,10,14,9);ell(x,.88,z-.20,.14,.23,.18,c,10,12,8);ell(x,.80,z-.36,.15,.095,.14,c,10,12,8);for(let k of [-1,1]){ell(x+k*.10,1.06,z-.19,.045,.12,.055,c,10,8,5);ell(x+k*.135,.93,z-.28,.022,.028,.025,color('#403325'),0,8,5);cylinder([x+k*.12,.8,z-.16],[x+k*.27,.8,z-.16],.028,.028,C.metal,9,8);}box(x,.74,z+.11,.22,.055,.25,color('#6c4934'),10);}
 
-// Additional play opportunities: low balance rail and a compact seesaw on resilient ground.
-{let x=-6.7,z=5.7;disk(x,z,1.45,.75,.056,color('#947e64'),6,40);for(let k of [-1,1]){cylinder([x+k*.77,.06,z],[x+k*.77,.29,z],.075,.075,steel,9,14);box(x+k*.77,.065,z,.27,.07,.24,C.cream,3);}box(x,.34,z,1.90,.13,.18,color('#a68961'),4);for(let k of [-1,1])cylinder([x+k*.77,.41,z],[x+k*.77,.425,z],.022,.022,steel,9,8);obstacle(x,z,.64);}
-{let x=-10.15,z=3.55;disk(x,z,1.05,.78,.053,color('#b79266'),6,36);cylinder([x,.05,z],[x,.48,z],.10,.10,steel,9,16);cylinder([x,.48,z-.15],[x,.48,z+.15],.055,.055,steel,9,16);beam([x-.78,.42,z],[x+.78,.55,z],.13,.10,color('#a66d42'),4);for(let k of [-1,1]){let xx=x+k*.72,yy=.485+k*.06;box(xx,yy+.075,z,.30,.08,.29,color('#b7a16e'),10);cylinder([xx-k*.16,yy+.04,z],[xx-k*.16,yy+.29,z],.023,.023,steel,9,12);cylinder([xx-k*.16,yy+.29,z-.12],[xx-k*.16,yy+.29,z+.12],.025,.025,steel,9,12);}obstacle(x,z,.58);}
-// Gate opening aligned to the approach, plus threshold and low concrete edge.
-for(let z of [1.75,4.45]){box(-2.50,.49,z,.08,.98,.08,steel,9);box(-2.50,.03,z,.19,.06,.19,C.cream,3);}
-// Fine landscape geometry, aligned to the existing circulation.
-const walkSegments=[[main,2.35],[[[.1,3],[3,4.8],[6.2,5],[9,3.2],[10,-1.7],[8.5,-5.1]],1.9],[[[.7,-3],[3,-4.3],[6,-5.8],[8.5,-5.1]],1.8],[[[-.2,0],[-2.8,1],[-3.8,3.2]],1.5],[[[4,11],[6.6,9.2],[9,7.6],[9,3.2]],1.5]];
-function distanceSegment(x,z,a,b){let dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz),0,1);return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)}
-function walkDist(x,z){let d=99;for(let [ps,w] of walkSegments)for(let i=1;i<ps.length;i++)d=Math.min(d,distanceSegment(x,z,ps[i-1],ps[i])-w/2);return d}
-function lawn(x,z){return !inSwale(x,z)&&!(x>11.85&&z>-9.4&&z<9.8)&&walkDist(x,z)>.10&&Math.hypot((x+7.2)/5.02,(z-3.1)/4.32)>1&&!(x>3.65&&x<10.35&&z>-8.05&&z<-2.95)&&![[.3,-7.2],[5.8,7.1],[3.5,-.5]].some(p=>Math.hypot((x-p[0])/1.32,(z-p[1])/1.12)<1);}
-function grassBlade(x,y,z,h,w,a,c,bend=.65){let dx=Math.cos(a),dz=Math.sin(a),px=-dz,pz=dx;let prevL=[x-px*w/2,y,z-pz*w/2],prevR=[x+px*w/2,y,z+pz*w/2];for(let i=1;i<=5;i++){let t=i/5,off=h*bend*t*t,ht=h*(t-.22*bend*t*t),width=w/2*Math.pow(1-t,.60);let l=[x+dx*off-px*width,y+ht,z+dz*off-pz*width],r=[x+dx*off+px*width,y+ht,z+dz*off+pz*width];let col=mul(c,.72+.40*t);if(i<5)quad(prevL,prevR,r,l,col,5);else tri(prevL,prevR,l,col,5);prevL=l;prevR=r;}}
-const grassSites=[];let grassSeed=seed;seed=70042;for(let j=0;j<4800;j++){let x=R(-12.8,12.8),z=R(-11.3,11.3);if(!lawn(x,z))continue;let d=walkDist(x,z),n=d<.65?4:2;let dry=rand()<.25;let c=color(dry?'#9e935a':['#536c37','#637d3e','#758748','#869451'][Math.floor(R(0,4))]);for(let k=0;k<n;k++)grassBlade(x+R(-.035,.035),.008,z+R(-.035,.035),R(.035,.105),R(.004,.009),R(0,6.283),mul(c,R(.83,1.13)),R(.35,.95));}for(let x=-11.8;x<=11.8;x+=1.6)for(let z=-10;z<=10;z+=1.6){if(lawn(x,z)&&walkDist(x,z)>.7&&[[.5,0],[-3,-5],[7,7],[-10,-4],[10,5]].some(p=>Math.hypot(x-p[0],z-p[1])<2.4))grassSites.push([x,z]);}seed=grassSeed;
-for(let [x,z,r] of [[-12,8.5,1.0],[-12,-7.5,.9],[12,8,1.0],[11.7,-5.5,.9],[1,-10,.85],[6.8,8.6,.75],[-1.7,5.1,.65]])palm(x,z,r);
-for(let j=0;j<150;j++){let x=R(-12,12),z=R(-10.8,10.8);if(!lawn(x,z)||walkDist(x,z)>.3)continue;let w=R(.055,.12),a=R(0,6.28);leaf([x,.018,z],[Math.cos(a),.08,Math.sin(a)],w,w*.42,color('#8e783c'));}
-// Continuous light concrete edging, visible only where paths meet lawn.
-for(let [ps,w] of walkSegments)for(let j=1;j<ps.length;j++){let a=ps[j-1],b=ps[j],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(l/.13),dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l;for(let i=0;i<n;i++)for(let side of [-1,1]){let t=(i+.5)/n,x=a[0]+(b[0]-a[0])*t-dz*side*(w/2+.04),z=a[1]+(b[1]-a[1])*t+dx*side*(w/2+.04);if(walkDist(x,z)<-.035||Math.hypot((x+7.2)/4.94,(z-3.1)/4.24)<1)continue;box(x,.035,z,l/n+.015,.08,.095,color('#c9bea6'),3,Math.atan2(-dz,dx));}}
+// Metric site: 200 m². North/south here are drawing conventions, not surveyed orientation.
+ground(0,0,60,60,-.22,color('#aeaa98'),3);ground(0,0,10,20,0,C.grass,1);ground(0,11.2,15,2.4,0,C.path,2);ground(0,14.2,25,3.6,-.13,color('#77746f'),11);
+for(let x of [-4.87,4.87])fence(x,-9.87,x,9.87,.20,.85);fence(-4.87,-9.87,4.87,-9.87,.20,.85);fence(-4.87,9.87,-1.17,9.87,.20,.85);fence(1.17,9.87,4.87,9.87,.20,.85);
+for(let x of [-1.15,1.15]){box(x,.62,9.87,.24,1.24,.24,C.cream,3);box(x,1.26,9.84,.29,.065,.29,C.cream,3);}
+// Continuous main route, flush side connections and a clear entrance landing.
+ground(0,5.15,2,9.7,.026,C.path,2);ground(-2.75,6.25,3.5,4.5,.029,C.path,2);ground(2.8,2.0,3.6,2.0,.029,C.path,2);ground(2.7,5.25,3.4,1.5,.029,C.path,2);ground(3.6,6.525,1.55,2.75,.029,C.path,2);
+// Flush edging stays outside the two-metre clear passage.
+for(let side of [-1,1])for(let z=.45;z<9.8;z+=.25){if(side<0&&z>4&&z<8.5||side>0&&(z>1&&z<3||z>4.5&&z<6))continue;box(side*1.045,.021,z,.085,.055,.245,color('#c4baa2'),3);}
+// Soft-surface playground. The two illustrative clearance envelopes do not overlap.
+ground(0,-4.625,9,9.75,.043,C.rubber,6);
+fence(-4.5,-9.5,4.5,-9.5,.02,.83,false);fence(-4.5,-9.5,-4.5,.25,.02,.83,false);fence(4.5,-9.5,4.5,.25,.02,.83,false);fence(-4.5,.25,-1.05,.25,.02,.83,false);fence(1.05,.25,4.5,.25,.02,.83,false);
+{const begin=geom.length,beginColl=coll.length;const slideStart=geom.length;
+for(let x of [-6.75,-5.15])for(let z of [.45,1.95])box(x,1.70,z,.13,3.40,.13,C.wood,4);box(-5.95,1.15,1.2,1.78,.14,1.67,C.wood,4);for(let i=0;i<7;i++){box(-6.72,1.63,.5+i*.23,.08,.76,.075,C.wood,4);box(-5.18,1.63,.5+i*.23,.08,.76,.075,C.wood,4)}for(let side of [-1,1]){for(let i=0;i<9;i++){let z=.13+i*.245,center=-5.95;let a=[center,3.90,z],b=[center+side*1.12,3.33,z],c=[center+side*1.12,3.33,z+.24],d=[center,3.90,z+.24];quad(a,b,c,d,mul(C.wood,R(.85,1.2)),4,[0,1,0]);quad(add(a,[0,-.09,0]),add(b,[0,-.09,0]),add(c,[0,-.09,0]),add(d,[0,-.09,0]),mul(C.wood,.8),4,[0,-1,0]);quad(b,add(b,[0,-.09,0]),add(c,[0,-.09,0]),c,C.wood,4);}}cylinder([-5.95,3.91,.06],[-5.95,3.91,2.35],.045,.045,C.wood,4,10);
+for(let z of [.45,1.95]){cylinder([-6.75,3.37,z],[-5.95,3.81,z],.05,.05,C.wood,4,10);cylinder([-5.95,3.81,z],[-5.15,3.37,z],.05,.05,C.wood,4,10);cylinder([-6.75,3.35,z],[-5.15,3.35,z],.05,.05,C.wood,4,10);}
+let slide=[[-5.95,1.22,1.95],[-5.95,1.1,2.45],[-5.95,.76,3.0],[-5.95,.35,3.55],[-5.95,.12,4.15],[-5.95,.11,4.5]];const knots=slide;slide=[];for(let i=0;i<knots.length-1;i++)for(let j=0;j<8;j++){let t=j/8,a=knots[Math.max(0,i-1)],b=knots[i],c=knots[i+1],d=knots[Math.min(knots.length-1,i+2)];slide.push(b.map((v,k)=>.5*((2*v)+(-a[k]+c[k])*t+(2*a[k]-5*v+4*c[k]-d[k])*t*t+(-a[k]+3*v-3*c[k]+d[k])*t*t*t)));}slide.push(knots.at(-1));for(let i=0;i<slide.length-1;i++){let a=slide[i],b=slide[i+1];quad(add(a,[-.36,0,0]),add(b,[-.36,0,0]),add(b,[.36,0,0]),add(a,[.36,0,0]),C.yellow,10);for(let k of [-.36,.36]){let p=add(a,[k,.08,0]),q=add(b,[k,.08,0]);cylinder(p,q,.07,.07,C.yellow,10,12)}}for(let k=0;k<6;k++){box(-5.95,.15+k*.18,-.85+k*.22,.72,.075,.25,C.wood,4)}obstacle(-5.95,1.1,1.0);const slideEnd=geom.length;
 
-// Botanical underplanting: long arching tropical blades around the perimeter and trunks.
-function broadPlant(x,z,r){let base=[x,.015,z];for(let i=0;i<9;i++){let a=i*2.399+R(-.2,.2),l=r*R(.5,1.05),h=r*R(.6,1.25),dir=[Math.cos(a),0,Math.sin(a)],side=[-dir[2],0,dir[0]],col=leafPalette[i%5],p=base,lp=base,rp=base;for(let j=1;j<=7;j++){let t=j/7,mid=[x+dir[0]*l*t,h*Math.sin(t*Math.PI*.79),z+dir[2]*l*t],w=r*.13*Math.sin(Math.PI*t),q=add(mid,mul(side,w)),v=add(mid,mul(side,-w));q[1]-=w*.25;v[1]-=w*.25;if(j===1){tri(p,q,mid,col,5);tri(p,mid,v,mul(col,.82),5)}else{quad(lp,q,mid,p,col,5);quad(p,mid,v,rp,mul(col,.82),5)}p=mid;lp=q;rp=v;}}}
-for(let i=0;i<85;i++){let x=R(-12.2,12.2),z=R(-10.7,10.7);if((Math.abs(x)>10.7||Math.abs(z)>9.2)&&lawn(x,z))broadPlant(x,z,R(.3,.65));}
-for(let i=0;i<450;i++){let x=R(-12.5,12.5),z=R(-11,11);if(!lawn(x,z)||walkDist(x,z)>.65)continue;let r=R(.018,.066);ell(x,r*.3,z,r,r*.52,r*R(.55,1.2),mul(color('#a69a7d'),R(.55,1.1)),3,6,3);}
-// Fallen foliage on paths and in planting beds, sparse rather than uniform.
-for(let i=0;i<270;i++){let x=R(-12,12),z=R(-10.7,10.7);if(Math.hypot((x+7.2)/5,(z-3.1)/4.3)<1||Math.abs(walkDist(x,z))>.65)continue;let a=R(0,6.28),l=R(.045,.12);leaf([x,walkDist(x,z)<0?.041:.012,z],[Math.cos(a),.10,Math.sin(a)],l,l*.36,color(['#9c824c','#866737','#b5a16b','#6f793b'][i%4]));}
-// Architectural detailing: gate post caps, seams and fence footings.
-for(let x of [-13,13])for(let z of [-11.5,11.5]){box(x,.68,z,.29,1.36,.29,C.cream,3);box(x,1.39,z,.36,.07,.36,C.cream,3)}
-for(let x of [-8,-3,2,7,12]){box(x,.49,-11.5,.29,.065,.32,C.cream,3);if(x<2||x>6)box(x,.49,11.5,.29,.065,.32,C.cream,3);}
-for(let x of [4.3,9.7])for(let z of [-7.6,-3.4])obstacle(x,z,.17);
-// North rain garden, shallow side slopes and a gravel bottom. No standing water in dry weather.
-const swaleSoil=color('#9a8466'),gravel=color('#958b79');
-for(let x=-8.2;x<8.8-.0001;x+=.4){let xx=Math.min(8.8,x+.4);quad([x,0,-11.15],[x,-.24,-10.76],[xx,-.24,-10.76],[xx,0,-11.15],swaleSoil,3);quad([x,-.24,-10.76],[x,-.24,-10.13],[xx,-.24,-10.13],[xx,-.24,-10.76],gravel,12,[0,1,0]);quad([x,-.24,-10.13],[x,0,-9.72],[xx,0,-9.72],[xx,-.24,-10.13],swaleSoil,3);}
-for(let x of [-8.2,8.8])quad([x,0,-11.15],[x,-.24,-10.76],[x,-.24,-10.13],[x,0,-9.72],swaleSoil,3);
-for(let i=0;i<155;i++){let x=R(-8.05,8.65),z=R(-11,-9.86),y=-.24+Math.max(0,Math.abs(z+10.445)-.315)*.60;for(let j=0;j<6;j++){let a=R(0,6.283),h=R(.16,.48),w=R(.013,.028),v=[Math.cos(a),0,Math.sin(a)];grassBlade(x,y,z,h,w*.64,a,leafPalette[i%5],.75);}}
-// Grated east collector, concrete walls, removable covers and inlet slots.
-for(let z=-9.4;z<9.8-.0001;z+=.4){let zz=Math.min(z+.4,9.8),c=(z+zz)/2;box(12.325,-.23,c,.65,.08,zz-z,gravel,3);for(let x of [12.025,12.625])box(x,-.09,c,.10,.30,zz-z,C.cream,3);box(12.325,.014,c,.62,.04,.075,C.metal,9);for(let k=0;k<5;k++)box(12.07+k*.127,.014,c,.035,.04,zz-z,C.metal,9);}
-// Rear inspection chamber and covered connection (schematic); outlet must be verified on site.
-box(10.7,.04,-10.5,.73,.10,.73,C.cream,3);box(10.7,.101,-10.5,.56,.025,.56,C.metal,9);for(let k=0;k<6;k++)box(10.46+k*.09,.117,-10.5,.025,.012,.49,color('#9a9b91'),9);for(let x=8.9;x<12.4;x+=.35)box(x,.013,-10.5,.32,.035,.38,C.cream,3);for(let z=-11.2;z<-9.4;z+=.28)box(12.32,.013,z,.40,.035,.25,C.cream,3);
-// Accessible entrance and street gutter. No diversion towards houses is assumed.
-for(let z=11.5;z<12.97;z+=.14){let zz=Math.min(z+.14,13);let y=.02-(z-11.5)*.035,yy=.02-(zz-11.5)*.035;quad([2.55,y,z],[2.55,yy,zz],[5.45,yy,zz],[5.45,y,z],C.path,2,[0,1,0]);}
-for(let x=-13;x<13;x+=.45){if(x>2.3&&x<5.6)continue;box(x,-.065,12.8,.43,.12,.34,C.cream,3);box(x,.002,12.8,.40,.025,.29,C.metal,9);for(let i=0;i<5;i++)box(x-.16+i*.08,.019,12.8,.025,.014,.27,color('#9b9e92'),9);}
-// Solar lighting poles with elevated electronics; actual lighting study required.
-for(let [x,z] of [[-2.1,8.1],[1.6,-5.1],[9.1,6.5]]){cylinder([x,.0,z],[x,3.35,z],.055,.04,C.metal,9,12);box(x,3.32,z,.65,.075,.75,color('#263b4b'),9);for(let i=0;i<5;i++)box(x-.26+i*.13,3.365,z,.011,.008,.71,color('#9da5a7'),9);box(x,3.04,z-.25,.26,.09,.38,C.metal,9);box(x,2.986,z-.25,.20,.015,.30,color('#fff0d2'),7);obstacle(x,z,.11);}
-
-// Local landscaping: mineral tree basins, irregular stones and flowering groundcover.
-for(let [x,z,h,spread] of treeSites){
- if(lawn(x+.9,z)||lawn(x-.9,z)){
-  disk(x,z,.76,.68,.009,color('#685b3c'),12,28);
-  for(let j=0;j<18;j++){let a=j*2.399,r=R(.32,.70);ell(x+Math.cos(a)*r,.018,z+Math.sin(a)*r*.85,R(.025,.05),R(.012,.025),R(.025,.05),color(j%3?'#95876c':'#b8a784'),12,5,3);}
- }
+// Connected handrails, post caps and fasteners, all sized to the play structure.
+for(let side of [-1,1]){
+ let x=-5.95+side*.42;
+ cylinder([x,.67,-.91],[x,1.77,.43],.025,.025,color('#616c68'),9,12);
+ cylinder([x,1.77,.43],[x,1.77,.76],.025,.025,color('#616c68'),9,12);
+ for(let z of [.50,1.87]){cylinder([x+side*.36,1.23,z],[x+side*.36,2.03,z],.035,.035,color('#547a72'),10,12);ell(x+side*.36,2.035,z,.04,.04,.04,color('#547a72'),10,10,6);}
 }
-for(let j=0;j<90;j++){
- let x=R(-12,12),z=R(-10.5,10.5),distance=walkDist(x,z);
- if(!lawn(x,z)||distance<.25||distance>1.1||Math.abs(x)<2&&Math.abs(z)<3)continue;
- let height=R(.12,.28),p=[x,height,z];
- cylinder([x,.015,z],p,.005,.002,color('#5b7138'),5,4);
- for(let k=0;k<5;k++){let a=k*1.256;leaf(p,[Math.cos(a),.12,Math.sin(a)],.037,.028,color(j%3?'#e5c892':'#c78379'));}
- ell(x,height+.005,z,.012,.01,.012,color('#b68d37'),0,5,3);
+for(let x of [-6.75,-5.15])for(let z of [.45,1.95]){
+ cylinder([x,.02,z],[x,.21,z],.098,.092,color('#58635c'),9,14);
+ for(let y of [.18,1.12,1.78])for(let side of [-1,1])ell(x+side*.071,y,z,.009,.014,.014,color('#a2a69b'),9,8,5);
 }
-// Timber end caps, exposed screw heads and small drainage slots at the entrance.
-for(let [x,z,a] of benchSites){for(let side of [-1,1]){let X=x+side*.77*Math.cos(a),Z=z-side*.77*Math.sin(a);ell(X,.515,Z,.012,.004,.012,color('#4b4f4b'),9,6,3);}}
-for(let k=0;k<24;k++)box(2.62+k*.12,.029,11.75,.045,.012,.27,color('#4f5550'),9);
-
-
-// Hand-built terracotta planters with open rims, soil and sculpted foliage.
-function planter(x,z,r=.3){
- const clay=color('#a66b46'),edge=color('#bd8a60'),height=r*1.65;
- cylinder([x,.015,z],[x,height,z],r*.68,r,clay,13,20);
- for(let i=0;i<24;i++){let a=i*Math.PI/12,b=(i+1)*Math.PI/12,outer=r*1.07,inner=r*.87;
-  quad([x+Math.cos(a)*outer,height+.045,z+Math.sin(a)*outer],[x+Math.cos(b)*outer,height+.045,z+Math.sin(b)*outer],[x+Math.cos(b)*inner,height+.045,z+Math.sin(b)*inner],[x+Math.cos(a)*inner,height+.045,z+Math.sin(a)*inner],edge,13,[0,1,0]);
- }
- disk(x,z,r*.87,r*.87,height+.021,color('#4f4832'),12,24);
- let start=geom.length;broadPlant(x,z,r*1.9);for(let i=start;i<geom.length;i+=10)geom[i+1]+=height;
- obstacle(x,z,r+.04);
-}
-planter(1.9,10.15,.30);planter(6.45,10.6,.32);planter(3.35,-7.7,.29);planter(10.6,-3.0,.29);
-// Individual bark collars and subtle chips on masonry caps.
-for(let [x,z] of [[2.5,11.5],[5.5,11.5]]){
- for(let i=0;i<6;i++){let dx=R(-.27,.27),dz=R(-.25,.25);ell(x+dx,2.095,z+dz,.018,.005,.012,mul(C.cream,R(.60,.83)),3,5,3);}
+for(let i=0;i<slide.length-1;i++){
+ const a=slide[i],b=slide[i+1];
+ for(let side of [-1,1]){const x=side*.395;quad(add(a,[x,-.022,0]),add(b,[x,-.022,0]),add(b,[x,.115,0]),add(a,[x,.115,0]),mul(C.yellow,.92),10);}
+ quad(add(a,[-.39,-.024,0]),add(a,[.39,-.024,0]),add(b,[.39,-.024,0]),add(b,[-.39,-.024,0]),mul(C.yellow,.67),10);
 }
 
-// Apply a gentle south-to-north fall and the accessible entrance ramp to park geometry.
-for(let i=0;i<geom.length;i+=10){let x=geom[i],z=geom[i+2];if(Math.abs(x)<=13.001&&Math.abs(z)<=11.501)geom[i+1]+=siteY(x,z);}
+for(let i=begin;i<geom.length;i+=10){geom[i]+=7.45;geom[i+2]-=7;}for(let i=beginColl;i<coll.length;i++){coll[i].x+=7.45;coll[i].z-=7;}}
+{const begin=geom.length,beginRide=movingRanges.length;{let x=-9.45,z=5.0;disk(x,z,.38,.38,.061,color('#c9a04a'),6,32);let last=[x+.11,.09,z];for(let i=1;i<=96;i++){let a=i/96*Math.PI*14,p=[x+Math.cos(a)*.11,.09+i/96*.36,z+Math.sin(a)*.11];cylinder(last,p,.025,.025,C.metal,9,6);last=p;}let riderStart=geom.length;let c=color('#d99a28');ell(x,.57,z,.18,.24,.36,c,10,14,9);ell(x,.88,z-.20,.14,.23,.18,c,10,12,8);ell(x,.80,z-.36,.15,.095,.14,c,10,12,8);for(let k of [-1,1]){ell(x+k*.10,1.06,z-.19,.045,.12,.055,c,10,8,5);ell(x+k*.135,.93,z-.28,.022,.028,.025,color('#403325'),0,8,5);cylinder([x+k*.12,.8,z-.16],[x+k*.27,.8,z-.16],.028,.028,C.metal,9,8);}box(x,.74,z+.11,.22,.055,.25,color('#6c4934'),10);for(let side of [-1,1])cylinder([x+side*.10,.28,z-.29],[x+side*.27,.28,z-.29],.021,.021,C.metal,9,8);movingRanges.push({kind:'rider',start:riderStart,end:geom.length,pivot:[x,.45+siteY(x,z),z]});}
 
-const buffer=new Float32Array(geom);self.postMessage({geometry:buffer.buffer,collisions:coll,benches:benchSites},[buffer.buffer]);
+
+for(let i=begin;i<geom.length;i+=10){geom[i]+=6.45;geom[i+2]-=9.5;}for(let i=beginRide;i<movingRanges.length;i++){const p=movingRanges[i].pivot;p[0]+=6.45;p[2]-=9.5;p[1]=.45+siteY(p[0],p[2]);}}obstacle(-3,-4.5,.43);
+// A compact open shade pergola: indicative sections, structural design to be checked.
+const timber=color('#8e7756'),steel=color('#535d57');
+for(let x of [-4.55,-1.15])for(let z of [4.05,8.45]){box(x,.065,z,.30,.13,.30,C.cream,3);box(x,1.37,z,.14,2.62,.14,timber,4);box(x,.18,z,.17,.24,.17,steel,9);obstacle(x,z,.10);}
+for(let x of [-4.55,-1.15])for(let z of [4.05,8.45]){const sx=x< -2?1:-1,sz=z<6?1:-1;cylinder([x,2.09,z],[x+sx*.56,2.71,z],.043,.043,timber,4,8);cylinder([x,2.09,z],[x,2.71,z+sz*.56],.043,.043,timber,4,8);for(let dx of [-.09,.09])for(let dz of [-.09,.09])ell(x+dx,.135,z+dz,.012,.008,.012,steel,9,7,4);}
+for(let x of [-4.55,-1.15])box(x,2.71,6.25,.10,.22,4.65,timber,4);
+for(let z of [4.05,8.45])box(-2.85,2.74,z,3.70,.20,.10,timber,4);
+for(let z=3.96;z<8.6;z+=.18)box(-2.85,2.90,z,3.80,.09,.10,mul(timber,R(.9,1.12)),4);
+for(const seat of PARK_LAYOUT.benches)bench(seat.x,seat.z,seat.a);
+// Tree pits remain in planting soil, away from the game envelopes and the main route.
+self.postMessage({progress:'Plantations et espaces de repos…'});const treeSites=PARK_LAYOUT.trees;for(const [x,z,h,r] of treeSites){disk(x,z,.64,.64,.012,color('#6b5f42'),12,24);tree(x,z,h,r);}
+for(let j=0;j<22;j++){let x=R(1.6,4.4),z=R(3.3,9.3);if(Math.hypot(x-3.6,z-7)<1.2||z>4.5&&z<6)continue;shrub(x,z,R(.22,.38));}
+for(let j=0;j<12;j++){let x=R(-4.5,-1.7),z=R(1.0,3.4);if(Math.hypot(x+3.4,z-2.3)<.55)continue;shrub(x,z,R(.22,.36));}
+// Full-height lighting is placed in planting pockets, never in a play fall envelope.
+for(const [x,z] of [[1.35,8.8],[-4.55,3.25],[4.65,.9]]){cylinder([x,0,z],[x,3,z],.045,.032,steel,9,10);box(x,3.05,z,.38,.08,.55,color('#344739'),9);box(x,2.996,z,.28,.012,.42,color('#efe4bf'),7);obstacle(x,z,.08);}
+// A front collection channel and inspection cover reserve a place for drainage design.
+for(let x=-4.7;x<=4.7;x+=.22){box(x,.008,9.6,.21,.018,.15,steel,9);for(let k=0;k<3;k++)box(x-.07+k*.07,.019,9.6,.018,.01,.12,color('#abb0a5'),9);}
+box(4.4,.012,9.15,.36,.025,.36,steel,9);
+for(let i=0;i<geom.length;i+=10){const x=geom[i],z=geom[i+2];if(Math.abs(x)<=5.001&&Math.abs(z)<=10.001)geom[i+1]+=siteY(x,z);}
+const buffer=new Float32Array(geom);self.postMessage({geometry:buffer.buffer,collisions:coll,benches:benchSites,moving:movingRanges,site:{width:10,length:20,area:200}},[buffer.buffer]);
 
