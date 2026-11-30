@@ -6,7 +6,7 @@ La surface de 200 m² a été précisée par le maître d’ouvrage. Le rectangl
 
 - Allée principale de 2 m sans mobilier et connexions de principe de 1,50 m.
 - Quatre bancs sur poches pavées, deux sous pergola, un face aux jeux et un en retrait.
-- Deux jeux avec enveloppes de dégagement distinctes et indicatives. Les zones définitives dépendent des équipements réellement retenus.
+- Toboggan et ressort avec dégagements indicatifs. Marelle au sol et panneau de morpion hors de ces dégagements.
 - Trois petits arbres, plantations basses et collecte des eaux à étudier.
 - Personnage articulé, deux PNJ promeneurs et un PNJ assis ; jeu à ressort animé par oscillateur amorti et parcours du toboggan.
 - Aucun modèle ou texture téléchargé : géométrie et matériaux générés par le code.

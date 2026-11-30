@@ -11,4 +11,74 @@
 </dialog>
 <style>
 #settingsOpen{position:fixed;z-index:4;top:max(18px,env(safe-area-inset-top));right:18px;border:1px solid #ffffff38;background:#17251edb;color:#f1f2e9;border-radius:50px;padding:10px 15px;font-size:12px;font-weight:500;box-shadow:0 3px 20px #0002;backdrop-filter:blur(14px)}#settingsOpen span{margin-left:12px;font-size:16px}#settingsOpen:disabled{opacity:0}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #d4b47b;outline-offset:4px}#settings{color:#ebeee5;background:#1c2922;border:1px solid #ffffff24;border-radius:20px;padding:27px;width:min(400px,calc(100vw - 28px));max-height:calc(100dvh - 28px);box-shadow:0 30px 100px #0008;overflow:auto}#settings::backdrop{background:#0b15145e;backdrop-filter:blur(5px)}.settings-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.settings-heading small{font-size:9px;letter-spacing:2.1px;color:#c8af80}.settings-heading h1{font-size:28px;font-weight:500;letter-spacing:-1px;margin:9px 0 0}#settingsClose{background:#ffffff0b;color:#e8ece2;border-radius:50%;padding:4px 10px;font-size:25px;font-weight:300;line-height:1.2}.intro{font-size:12px;color:#acb9ae;line-height:1.7;margin:15px 0 22px}#settings label{display:block;font-size:11px;color:#cbd2c7;margin:16px 0 8px}#settings select{width:100%;background:#27362c;color:#e7ebdf;border:1px solid #ffffff22;border-radius:9px;padding:11px 12px;font:inherit;font-size:13px}#settings input[type=range]{width:100%;accent-color:#c6aa77}.instructions{padding:17px 0 10px;border-top:1px solid #ffffff13;margin-top:20px}.instructions strong{font-size:11px;font-weight:500}.instructions p{font-size:11px;line-height:1.9;color:#aebbad;margin:8px 0}#returnEntrance{width:100%;background:#d8c49a;color:#243027;text-align:left;font-size:12px;font-weight:500;padding:13px 14px}#returnEntrance span{float:right}#touch{bottom:max(18px,env(safe-area-inset-bottom));user-select:none}#touch button{border:1px solid #ffffff1e;backdrop-filter:blur(9px)}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
-</style><script src="/layout.js" defer></script><script src="/physics.js" defer></script><script src="/engine.js" defer></script><div id="boot" role="status" style="position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#151c18;color:#f1f4e9;font:16px system-ui;z-index:100"><div class="boot-mark" aria-hidden="true"></div><strong>Un instant au vert.</strong><p>Préparation de la visite</p></div><script>window.addEventListener("error",function(e){var b=document.getElementById("boot");if(b)b.textContent="Impossible de démarrer le parc : "+(e.message||"recharge la page");});</script></body></html>
+</style><script src="/layout.js" defer></script><script src="/physics.js" defer></script><script src="/engine.js" defer></script><dialog id="puzzleDialog" aria-labelledby="puzzleTitle">
+  <div class="settings-heading"><h2 id="puzzleTitle">Morpion</h2><button id="puzzleClose" aria-label="Fermer le morpion">×</button></div>
+  <p id="puzzleStatus" role="status">À toi de jouer avec les croix.</p>
+  <div id="puzzleBoard" aria-label="Grille de morpion">
+    <button type="button" aria-label="Case 1, vide" data-square="0"></button>
+    <button type="button" aria-label="Case 2, vide" data-square="1"></button>
+    <button type="button" aria-label="Case 3, vide" data-square="2"></button>
+    <button type="button" aria-label="Case 4, vide" data-square="3"></button>
+    <button type="button" aria-label="Case 5, vide" data-square="4"></button>
+    <button type="button" aria-label="Case 6, vide" data-square="5"></button>
+    <button type="button" aria-label="Case 7, vide" data-square="6"></button>
+    <button type="button" aria-label="Case 8, vide" data-square="7"></button>
+    <button type="button" aria-label="Case 9, vide" data-square="8"></button>
+  </div>
+  <button type="button" id="puzzleReset">Nouvelle partie</button>
+</dialog>
+<style>
+#puzzleDialog{width:min(340px,calc(100vw - 32px));padding:24px;border:1px solid #ffffff24;border-radius:18px;background:#1c2922;color:#ebeee5;text-align:center}
+#puzzleDialog::backdrop{background:#0d1a13aa}#puzzleTitle{margin:0}#puzzleClose{padding:5px 10px}#puzzleStatus{min-height:24px;font-size:14px}
+#puzzleBoard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:16px 0}
+#puzzleBoard button{aspect-ratio:1;padding:0;font-size:clamp(22px,8vw,36px);background:#e5d1aa;color:#263e32}#puzzleBoard button[aria-disabled=true]{background:#c9b894;cursor:default}
+#boot{position:fixed;inset:0;display:grid;place-content:center;padding:24px;text-align:center;background:#151c18;color:#f1f4e9;z-index:100}
+#boot-actions{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:8px}
+#boot-actions a,#restoreScene + a{color:#e0c590;text-underline-offset:4px}#boot-retry{padding:9px 12px}#boot[data-failed] .boot-mark{animation:none;opacity:.45}
+</style>
+<section id="boot" aria-label="Ouverture du parc">
+  <div class="boot-mark" aria-hidden="true"></div>
+  <strong id="boot-title">Ouverture du parc</strong>
+  <p id="boot-status" role="status">Préparation de la visite 3D…</p>
+  <div id="boot-actions"><button id="boot-retry" type="button" hidden>Réessayer</button><a href="/plan.html">Voir le plan 2D</a></div>
+  <noscript><p>Active JavaScript pour lancer la visite 3D.</p></noscript>
+</section>
+<script>
+(() => {
+  const screen = document.getElementById('boot');
+  const title = document.getElementById('boot-title');
+  const status = document.getElementById('boot-status');
+  const retry = document.getElementById('boot-retry');
+  let completed = false;
+  retry.onclick = () => location.reload();
+  const slow = setTimeout(() => {
+    status.textContent = 'La préparation du parc prend un peu plus de temps.';
+    retry.hidden = false;
+  }, 12000);
+  const late = setTimeout(() => fail('Le chargement prend trop de temps. Tu peux réessayer ou ouvrir le plan.'), 29000);
+  function fail(message) {
+    if (completed) return;
+    clearTimeout(slow);
+    clearTimeout(late);
+    screen.dataset.failed = '';
+    title.textContent = 'Visite 3D indisponible';
+    status.textContent = message;
+    retry.hidden = false;
+  }
+  const onError = event => {
+    if (event.target instanceof HTMLScriptElement || event instanceof ErrorEvent) {
+      fail('Le parc n’a pas pu démarrer. Tu peux réessayer ou ouvrir le plan.');
+    }
+  };
+  window.addEventListener('error', onError, true);
+  window.parkStartup = { fail, ready() {
+    completed = true;
+    clearTimeout(slow);
+    clearTimeout(late);
+    window.removeEventListener('error', onError, true);
+    screen.remove();
+  }};
+})();
+</script>
+</body></html>
+

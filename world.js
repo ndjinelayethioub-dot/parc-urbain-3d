@@ -1,4 +1,4 @@
-importScripts('/layout.js');
+importScripts('layout.js');
 const V=(x=0,y=0,z=0)=>[x,y,z],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2])||1)),mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));let seed=81203;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}const R=(a,b)=>a+(b-a)*rand();function color(h){return [parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255].map(x=>Math.pow(x,2.2))}const C={grass:color('#849052'),path:color('#aeb0a5'),rubber:color('#ac7252'),cream:color('#d8d0bd'),metal:color('#5d625e'),wood:color('#98764e'),trunk:color('#6c5139'),leaf:color('#648b31'),yellow:color('#ffc42a'),skin:color('#70472d'),black:color('#34383d')};let geom=[],coll=[];function vertex(p,n,c,m=0){geom.push(p[0],p[1],p[2],n[0],n[1],n[2],c[0],c[1],c[2],m)}function tri(a,b,c,col,m=0,ns){let n=ns?null:norm(cross(sub(b,a),sub(c,a)));vertex(a,ns?ns[0]:n,col,m);vertex(b,ns?ns[1]:n,col,m);vertex(c,ns?ns[2]:n,col,m)}function quad(a,b,c,d,col,m=0,n){let ns=n?[n,n,n]:null;tri(a,b,c,col,m,ns);tri(a,c,d,col,m,ns)}function box(x,y,z,w,h,d,c,m=0,angle=0){let p=[];for(let yy of [-1,1])for(let zz of [-1,1])for(let xx of [-1,1]){let X=xx*w/2,Z=zz*d/2;p.push([x+X*Math.cos(angle)+Z*Math.sin(angle),y+yy*h/2,z-X*Math.sin(angle)+Z*Math.cos(angle)])}for(let f of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])quad(...f.map(i=>p[i]),c,m)}function cylinder(a,b,r1,r2,c,m=0,N=10){let axis=norm(sub(b,a)),u=norm(cross(axis,Math.abs(axis[1])>.9?[1,0,0]:[0,1,0])),v=cross(axis,u);for(let i=0;i<N;i++){let t=2*Math.PI*i/N,s=2*Math.PI*(i+1)/N,na=add(mul(u,Math.cos(t)),mul(v,Math.sin(t))),nb=add(mul(u,Math.cos(s)),mul(v,Math.sin(s))),p=add(a,mul(na,r1)),q=add(a,mul(nb,r1)),r=add(b,mul(nb,r2)),d=add(b,mul(na,r2));tri(p,q,r,c,m,[na,nb,nb]);tri(p,r,d,c,m,[na,nb,na]);tri(a,q,p,c,m,[mul(axis,-1),mul(axis,-1),mul(axis,-1)]);tri(b,d,r,c,m,[axis,axis,axis])}}function ell(x,y,z,rx,ry,rz,c,m=0,N=10,K=6){function pt(i,j){let a=2*Math.PI*i/N,b=Math.PI*j/K;let n=[Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a)];return [[x+n[0]*rx,y+n[1]*ry,z+n[2]*rz],norm([n[0]/rx,n[1]/ry,n[2]/rz])]}for(let j=0;j<K;j++)for(let i=0;i<N;i++){let a=pt(i,j),b=pt(i+1,j),d=pt(i,j+1),e=pt(i+1,j+1);tri(a[0],d[0],b[0],c,m,[a[1],d[1],b[1]]);tri(b[0],d[0],e[0],c,m,[b[1],d[1],e[1]])}}function ground(x,z,w,d,y,c,m){quad([x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],c,m,[0,1,0])}function disk(x,z,rx,rz,y,c,m=0,N=64){for(let i=0;i<N;i++){let a=i*2*Math.PI/N,b=(i+1)*2*Math.PI/N;tri([x,y,z],[x+rx*Math.cos(b),y,z+rz*Math.sin(b)],[x+rx*Math.cos(a),y,z+rz*Math.sin(a)],c,m,[[0,1,0],[0,1,0],[0,1,0]])}}function obstacle(x,z,r){coll.push({x,z,r})}function path(points,width){for(let i=0;i<points.length-1;i++){let a=points[i],b=points[i+1],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),n=[-dz/l*width/2,dx/l*width/2];quad([a[0]+n[0],.028,a[1]+n[1]],[b[0]+n[0],.028,b[1]+n[1]],[b[0]-n[0],.028,b[1]-n[1]],[a[0]-n[0],.028,a[1]-n[1]],C.path,2,[0,1,0]);disk(a[0],a[1],width/2,width/2,.029,C.path,2,24)}let p=points.at(-1);disk(p[0],p[1],width/2,width/2,.029,C.path,2,24)}
 
 const movingRanges=[];
@@ -31,6 +31,46 @@ ground(0,5.15,2,9.7,.026,C.path,2);ground(-2.75,6.25,3.5,4.5,.029,C.path,2);grou
 for(let side of [-1,1])for(let z=.45;z<9.8;z+=.25){if(side<0&&z>4&&z<8.5||side>0&&(z>1&&z<3||z>4.5&&z<6))continue;box(side*1.045,.021,z,.085,.055,.245,color('#c4baa2'),3);}
 // Soft-surface playground. The two illustrative clearance envelopes do not overlap.
 ground(0,-4.625,9,9.75,.043,C.rubber,6);
+
+// The painted game and low panel occupy separate pockets outside the ride envelopes.
+const {hopscotch, puzzle} = PARK_LAYOUT.play;
+const numeralSegments = [[], [1, 2], [0, 1, 6, 4, 3], [0, 1, 6, 2, 3], [5, 6, 1, 2], [0, 5, 6, 2, 3], [0, 5, 6, 4, 2, 3]];
+const strokes = [[0,-.1,.105,.023],[.055,-.053,.023,.09],[.055,.053,.023,.09],
+  [0,.1,.105,.023],[-.055,.053,.023,.09],[-.055,-.053,.023,.09],[0,0,.105,.023]];
+hopscotch.tiles.forEach(([x,z], index) => {
+  ground(x,z,hopscotch.tileSize,hopscotch.tileSize,.047,color('#f2deaf'),6);
+  ground(x,z,hopscotch.tileSize-.065,hopscotch.tileSize-.065,.048,
+    color(index % 2 === 0 ? '#34736a' : '#856247'),6);
+  for (const stroke of numeralSegments[index+1]) {
+    const [dx,dz,w,d] = strokes[stroke];
+    ground(x+dx,z+dz,w,d,.05,color('#fcf0d3'),6);
+  }
+});
+
+const panelPaint = color('#326256');
+for (const side of [-1,1]) {
+  const x = puzzle.x + side*.51;
+  cylinder([x,.05,puzzle.z],[x,1.18,puzzle.z],.045,.045,panelPaint,9,12);
+  ell(x,1.18,puzzle.z,.046,.033,.046,panelPaint,10,10,6);
+}
+box(puzzle.x,.82,puzzle.z,1.05,.71,.06,panelPaint,10);
+for (let row=0; row<3; row++) for (let column=0; column<3; column++) {
+  const x = puzzle.x + (column-1)*.237, y = 1.02-row*.20;
+  box(x,y,puzzle.z-.04,.207,.174,.048,color('#d8bd8d'),10);
+  if (row === column) {
+    for (const direction of [-1,1]) {
+      cylinder([x-.039,y-.039*direction,puzzle.z-.07],
+        [x+.039,y+.039*direction,puzzle.z-.07],.008,.008,panelPaint,0,6);
+    }
+  } else if (row+column === 2) {
+    for (let step=0; step<10; step++) {
+      const a=step*Math.PI/5,b=(step+1)*Math.PI/5;
+      cylinder([x+.048*Math.cos(a),y+.048*Math.sin(a),puzzle.z-.07],
+        [x+.048*Math.cos(b),y+.048*Math.sin(b),puzzle.z-.07],.007,.007,panelPaint,0,5);
+    }
+  }
+}
+obstacle(puzzle.x,puzzle.z,.55);
 fence(-4.5,-9.5,4.5,-9.5,.02,.83,false);fence(-4.5,-9.5,-4.5,.25,.02,.83,false);fence(4.5,-9.5,4.5,.25,.02,.83,false);fence(-4.5,.25,-1.05,.25,.02,.83,false);fence(1.05,.25,4.5,.25,.02,.83,false);
 {const begin=geom.length,beginColl=coll.length;const slideStart=geom.length;
 for(let x of [-6.75,-5.15])for(let z of [.45,1.95])box(x,1.70,z,.13,3.40,.13,C.wood,4);box(-5.95,1.15,1.2,1.78,.14,1.67,C.wood,4);for(let i=0;i<7;i++){box(-6.72,1.63,.5+i*.23,.08,.76,.075,C.wood,4);box(-5.18,1.63,.5+i*.23,.08,.76,.075,C.wood,4)}for(let side of [-1,1]){for(let i=0;i<9;i++){let z=.13+i*.245,center=-5.95;let a=[center,3.90,z],b=[center+side*1.12,3.33,z],c=[center+side*1.12,3.33,z+.24],d=[center,3.90,z+.24];quad(a,b,c,d,mul(C.wood,R(.85,1.2)),4,[0,1,0]);quad(add(a,[0,-.09,0]),add(b,[0,-.09,0]),add(c,[0,-.09,0]),add(d,[0,-.09,0]),mul(C.wood,.8),4,[0,-1,0]);quad(b,add(b,[0,-.09,0]),add(c,[0,-.09,0]),c,C.wood,4);}}cylinder([-5.95,3.91,.06],[-5.95,3.91,2.35],.045,.045,C.wood,4,10);

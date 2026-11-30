@@ -13,6 +13,18 @@ assert.equal(result.site.area,200);assert.equal(layout.width*layout.length,200);
 for(const seat of layout.benches)assert.ok(Math.abs(seat.x)>1+.36,'Bench body must stay outside the clear main route');
 for(const obstacle of result.collisions){if(obstacle.kind==='bench')continue;if(obstacle.z>.25&&obstacle.z<9.5)assert.ok(Math.abs(obstacle.x)-obstacle.r>=1,'Fixed fixture must remain outside the 2 m path');}
 assert.equal(result.moving.length,1,'Only the selected spring rider should be animated');
+const { hopscotch, puzzle, bounds } = layout.play;
+function overlap(left, right) {
+  return left[0] < right[2] && left[2] > right[0] && left[1] < right[3] && left[3] > right[1];
+}
+for (const pocket of [hopscotch.bounds, puzzle.bounds]) {
+  assert.ok(!overlap(pocket, a) && !overlap(pocket, b), 'New games must stay out of equipment clearances');
+  assert.ok(pocket[0]>=bounds[0] && pocket[1]>=bounds[1] && pocket[2]<=bounds[2] && pocket[3]<=bounds[3]);
+}
+for (const [x,z] of hopscotch.tiles) {
+  const half = hopscotch.tileSize/2;
+  assert.ok(x-half>=hopscotch.bounds[0] && x+half<=hopscotch.bounds[2] && z-half>=hopscotch.bounds[1] && z+half<=hopscotch.bounds[3]);
+}
 console.log('PASS: 200 m² area, four benches, separate play envelopes and continuous 2 m main route');
 
 for(const ride of result.moving){assert.ok(ride.start>=0&&ride.end<=vertices.length&&ride.end>ride.start);assert.equal((ride.end-ride.start)%30,0);assert.ok(Math.abs(ride.pivot[0]+3)<.01&&Math.abs(ride.pivot[2]+4.5)<.01,'Ride pivot must match the architectural layout');}
